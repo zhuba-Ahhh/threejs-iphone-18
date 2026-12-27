@@ -2,7 +2,9 @@
 
 用 Three.js 构建的非官方三维模型，涵盖 iPhone、iPad、Mac、Apple Watch 和 AirPods。可自由旋转、缩放、换色，或在同一比例下对照 iPhone 18 Pro 与 Pro Max。
 
-![iPhone 18 Pro 与 Pro Max 同尺度背面对照](./preview/quick-pair.png)
+[**打开在线预览**](https://zhuba-ahhh.github.io/threejs-iphone-18/)
+
+[![iPhone 18 Pro 与 Pro Max 同尺度背面对照](./preview/quick-pair.png)](https://zhuba-ahhh.github.io/threejs-iphone-18/)
 
 ## 离线预览
 
