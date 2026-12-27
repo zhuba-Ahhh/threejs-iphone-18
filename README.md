@@ -88,7 +88,7 @@
 
 推送到 `main` 或向 `main` 提交拉取请求时，[GitHub Actions](./.github/workflows/pages.yml) 会依次执行 `npm ci`、`npm test` 和 `npm run build`。只有推送到 `main` 且全部检查通过，才会把本次生成的 `index.html` 发布到 GitHub Pages。[查看运行记录](https://github.com/zhuba-Ahhh/threejs-iphone-18/actions/workflows/pages.yml)
 
-线上发布不需要手动提交构建产物。工作流不会回写仓库，若要同步更新源码 ZIP 内的离线预览，请在本地构建后一起提交 `index.html`。
+只需提交源码。部署成功后，GitHub Actions 会将同一份页面同步到 `main` 根目录的 `index.html`，内容不变时跳过提交。等同步完成再下载源码 ZIP 即可获得新版离线预览。下一次开发前，先用 `git pull --ff-only` 取回自动提交。
 
 [机型清单与入口](./src/products.js) 按选择创建模型。[手机](./src/pro.js)、[标准版](./src/iphone.js)、[平板](./src/ipad.js)、[笔记本](./src/macbook.js)、[台式机](./src/desktops.js)、[手表](./src/watch.js)、[耳机和盒子](./src/airpods.js) 与 [Max 2](./src/max.js) 分别定义尺寸。[配色表](./src/finishes.js) 控制金属、玻璃等材质和对应壁纸。每单位为 1 毫米，+Y 向上，正面朝 +Z。浏览器中的 Three.js 场景可直接复用模型，另配灯光和环境反射。
 
