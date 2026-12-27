@@ -49,6 +49,7 @@ function depth(x, z) {
   return ray.intersectObject(phone)[0].point.y + d.height / 2
 }
 near(depth(5, 0), 0)
+assert.equal(phone.getObjectByName('底部孔沿').count, 8)
 assert.ok(depth(0, 1) > depth(0, 0) && depth(0, 0) > 0)
 for (const x of [-15.98, -13.74, -11.5, 11.5, 13.74, 15.98, 18.22, 20.46]) {
   assert.ok(depth(x, 0) > 1)
@@ -70,6 +71,7 @@ for (const [i, spec] of phones.entries()) {
   near(lenses[0].distanceTo(lenses[1]), spec.lensSpacing)
   assert.ok(lenses[1].distanceTo(lenses[2]) > 2 * spec.lensRadius)
   near(-box('主摄').min.z - body.z / 2, spec.shelfRise + spec.lensRise)
+  assert.equal(model.getObjectByName('底部孔沿').count, 10)
   for (const sign of [-1, 1]) for (let j = 0; j < 5; j++) {
     const ray = new Raycaster(new Vector3(sign * (11.5 + j * 2.24), -body.y, 0), new Vector3(0, 1, 0))
     assert.ok(ray.intersectObject(model)[0].point.y + body.y / 2 > 1)
@@ -81,6 +83,8 @@ for (const [i, spec] of books.entries()) {
   const closed = new Box3().setFromObject(book, true).getSize(new Vector3())
   assert.ok(book.getObjectByName(i ? '灵动岛' : '屏幕开口'))
   assert.equal(book.getObjectsByProperty('name', 'usb').length, 3)
+  const caps = book.getObjectsByProperty('name', '键帽')
+  assert.equal(caps.reduce((n, batch) => n + batch.count, 0), 78)
   for (const sign of [-1, 1]) {
     const from = new Vector3(sign * spec.width, i ? 8.1 : 7.67, (i ? 50.9 : 45.9) - spec.depth / 2)
     const hit = new Raycaster(from, new Vector3(-sign, 0, 0)).intersectObject(book)[0]
@@ -170,6 +174,7 @@ for (const [id, sizes] of Object.entries(watchCases)) {
   assert.equal(finishes[id].length, sizes.length === 2 ? 8 : 2)
   assert.ok(model.getObjectByName('数码表冠'))
   assert.equal(Boolean(model.getObjectByName('操作按钮')),id === 'ultra4')
+  if (id === 'ultra4') assert.equal(model.getObjectByName('表带开孔')?.count, 52)
   for (const color of finishes[id]) {
     model.setFinish(color.name)
     model.updateMatrixWorld()

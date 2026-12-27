@@ -3,7 +3,8 @@ import * as THREE from 'three'
 // 逐圈连接横截面，让平面和倒角共用一条光滑的边。开口索引依次为上、左、下、右、背面。
 export function slab(width, height, depth, radius, bevel, openEdges = [], lowerBevel = bevel) {
   const vertices = [], normals = [], uv = [], indices = []
-  const steps = 20
+  // 弧线半径越小，同样的轮廓误差需要的分段越少。
+  const steps = Math.min(20, Math.max(6, Math.ceil(6 * Math.sqrt(radius))))
   const count = 4 * (steps + 1)
   const arc = Math.PI / 2
   const curve = Math.min(width, height) > 2 * radius ? 0.82 : 1
@@ -11,8 +12,9 @@ export function slab(width, height, depth, radius, bevel, openEdges = [], lowerB
 
   for (const side of [-1, 1]) {
     const b = side < 0 ? lowerBevel : bevel
-    for (let row = 0; row <= 6; row++) {
-      const angle = (row / 6 - (side < 0 ? 1 : 0)) * arc
+    const rows = Math.min(6, Math.max(2, Math.ceil(5 * Math.sqrt(b))))
+    for (let row = 0; row <= rows; row++) {
+      const angle = (row / rows - (side < 0 ? 1 : 0)) * arc
       const r = radius - b * (1 - Math.cos(angle))
       const z = side * (depth / 2 - b) + b * Math.sin(angle)
       const start = vertices.length / 3
@@ -54,13 +56,22 @@ export function add(parent, geometry, material, x, y, z) {
   return mesh
 }
 
-export function disc(radius, depth) {
-  return new THREE.CylinderGeometry(radius, radius, depth, 80).rotateX(Math.PI / 2)
+export function instances(parent, geometry, material, positions) {
+  const mesh = new THREE.InstancedMesh(geometry, material, positions.length)
+  const matrix = new THREE.Matrix4()
+  positions.forEach(({ x, y, z }, i) => mesh.setMatrixAt(i, matrix.makeTranslation(x, y, z)))
+  parent.add(mesh)
+  return mesh
 }
 
-export function ring(profile) {
+export function disc(radius, depth) {
+  const segments = radius < 1.5 ? 32 : radius < 3 ? 48 : 80
+  return new THREE.CylinderGeometry(radius, radius, depth, segments).rotateX(Math.PI / 2)
+}
+
+export function ring(profile, segments = 96) {
   const points = profile.map(([r, z]) => new THREE.Vector2(r, z))
-  return new THREE.LatheGeometry(points, 96).rotateX(Math.PI / 2)
+  return new THREE.LatheGeometry(points, segments).rotateX(Math.PI / 2)
 }
 
 export const surface = (color, roughness, metalness = 0, extra = {}) =>

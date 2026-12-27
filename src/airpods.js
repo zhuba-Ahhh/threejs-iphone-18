@@ -154,13 +154,14 @@ function caseHalf(parent,d,lid,plastic,lining) {
   }
   const deck = rectangle(0,0,w-0.32,depth-0.32,edge-0.16)
   const a = pro ? 13.27 : 10.8
+  const pocket = sweep(96,32,(u,v) => {
+    const angle = u*2*Math.PI, b = v*Math.PI/2
+    return [a*Math.sin(b)*Math.cos(angle),-(lid ? 8.32 : 8.86)*Math.cos(b),8.92*Math.sin(b)*Math.sin(angle)]
+  })
   for (const sign of [-1,1]) {
     const x = sign*w/4
     deck.holes.push(new THREE.Path().absellipse(x,0,a,8.92,0,Math.PI*2))
-    add(shell,sweep(96,32,(u,v) => {
-      const angle = u*2*Math.PI, b = v*Math.PI/2
-      return [a*Math.sin(b)*Math.cos(angle),-(lid ? 8.32 : 8.86)*Math.cos(b),8.92*Math.sin(b)*Math.sin(angle)]
-    }),lining,x,-0.085,0)
+    add(shell,pocket,lining,x,-0.085,0)
     if (!lid) {
       const well = group(shell,x+sign*2.17,-8.12,0)
       well.rotation.x = -Math.PI/2

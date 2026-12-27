@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { add, disc, display, group, ring, slab, surface } from './geometry.js'
+import { add, disc, display, group, instances, ring, slab, surface } from './geometry.js'
 import { coating, finishModel } from './finishes.js'
 import { rectangle } from './ports.js'
 import { themedTexture } from './textures.js'
@@ -154,32 +154,30 @@ function strap(parent, h, ultra, metal) {
     add(rear,slab(width+0.26,18,1.9,6.2,0.9),material,0,-9,r+0.87)
     add(rear,disc(3.95,0.57),metal,0,-6.6,r+1.94)
   }
-  const portMaterial = surface(0x4b4945,0.81)
-  for (const side of [-1,1]) {
-    const end = group(parent)
-    end.scale.y = side
-    const path = new THREE.CubicBezierCurve3(
-      new THREE.Vector3(0,h/2-2,-1.1), new THREE.Vector3(0,h/2+19,-10),
-      new THREE.Vector3(0,h/2+18,-reach), new THREE.Vector3(0,17.26,-reach))
-    const loop = sweep(48,224,(u,v) => {
-      const a = 2*Math.PI*u
-      const p = path.getPointAt(v), t = path.getTangentAt(v)
-      const flare = (ultra ? 2.4 : 4.5) * Math.max(0,1-7*v)**2
-      const x = (half+flare)*signed(Math.cos(a),0.19)
-      const radius = ultra ? 1.83+0.56*Math.cos(2*Math.PI*14*v) : r
-      const z = -radius*signed(Math.sin(a),0.7)
-      return [x,p.y-t.z*z,p.z+t.y*z]
-    })
-    add(end,loop,material,0,0,0)
-    if (ultra) {
-      for (let i = 1; i <= 13; i++) {
-        const p = path.getPointAt(i/14)
-        for (const sign of [-1,1]) {
-          const port = add(end,disc(0.86,0.1),portMaterial,sign*(half+0.01),p.y,p.z)
-          port.rotation.y = Math.PI/2
-        }
-      }
+  const path = new THREE.CubicBezierCurve3(
+    new THREE.Vector3(0,h/2-2,-1.1), new THREE.Vector3(0,h/2+19,-10),
+    new THREE.Vector3(0,h/2+18,-reach), new THREE.Vector3(0,17.26,-reach))
+  const p = new THREE.Vector3(), t = new THREE.Vector3()
+  const loop = sweep(48,ultra ? 224 : 64,(u,v) => {
+    if (u === 0) {
+      path.getPointAt(v,p)
+      path.getTangentAt(v,t)
     }
+    const a = 2*Math.PI*u
+    const flare = (ultra ? 2.4 : 4.5) * Math.max(0,1-7*v)**2
+    const x = (half+flare)*signed(Math.cos(a),0.19)
+    const radius = ultra ? 1.83+0.56*Math.cos(2*Math.PI*14*v) : r
+    const z = -radius*signed(Math.sin(a),0.7)
+    return [x,p.y-t.z*z,p.z+t.y*z]
+  })
+  for (const side of [-1,1]) add(parent,loop,material,0,0,0).scale.y = side
+  if (ultra) {
+    const ports = []
+    for (let i = 1; i <= 13; i++) {
+      path.getPointAt(i/14,p)
+      for (const x of [-half-0.01,half+0.01]) for (const y of [-p.y,p.y]) ports.push({ x, y, z: p.z })
+    }
+    instances(parent,disc(0.86,0.1).rotateY(Math.PI/2),surface(0x4b4945,0.81),ports).name = '表带开孔'
   }
 }
 

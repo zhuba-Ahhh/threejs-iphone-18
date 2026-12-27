@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { coating, finishModel } from './finishes.js'
-import { add, disc, display, mark, ring, slab, surface } from './geometry.js'
+import { add, disc, display, instances, mark, ring, slab, surface } from './geometry.js'
 
 // 毫米。前三项参考 iPhone 17 标准版，局部尺寸按外观图估算。
 export const dimensions = {
@@ -102,17 +102,20 @@ export function bottom(phone, width, height, metal, edge, dark, d = dimensions) 
     .absarc((w - h) / 2, 0, h / 2, -Math.PI / 2, Math.PI / 2)
     .absarc((h - w) / 2, 0, h / 2, Math.PI / 2, Math.PI * 1.5)
   plate.holes.push(capsule(w, h))
+  const holes = []
   for (const sign of [-1, 1]) {
     for (let i = 0; i < (sign < 0 ? d.leftHoles ?? 3 : 5); i++) {
       const x = sign * (11.5 + 2.24 * i)
       plate.holes.push(new THREE.Path().absarc(x, 0, holeRadius, 0, 2 * Math.PI))
-      add(base, ring([[holeRadius + 0.11, 0.006], [holeRadius, 0.012], [holeRadius, -0.16]]), edge, x, 0, 0)
+      holes.push({ x, y: 0, z: 0 })
     }
     const x = sign * 6.86
     add(base, disc(0.8, 0.05), dark, x, 0, -0.009)
     add(base, disc(0.68, 0.06), metal, x, 0, 0.003)
     add(base, new THREE.CircleGeometry(0.29, 5), dark, x, 0, 0.04)
   }
+  const lip = ring([[holeRadius + 0.11, 0.006], [holeRadius, 0.012], [holeRadius, -0.16]], 48)
+  instances(base, lip, edge, holes).name = '底部孔沿'
   const cut = new THREE.ExtrudeGeometry(plate, { depth: 1.3, bevelEnabled: false })
   add(base, cut, [metal, dark], 0, 0, -1.3).name = '底部开孔'
   add(base, new THREE.PlaneGeometry(width, height), dark, 0, 0, -1.31)

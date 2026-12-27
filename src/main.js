@@ -34,6 +34,9 @@ const model = new THREE.Group()
 scene.add(model)
 const camera = new THREE.PerspectiveCamera(23, 1, 1, 8000)
 const ortho = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 8000)
+const transition = new THREE.PerspectiveCamera()
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)')
+let alignment = 0, releaseEnd
 const views = [null, [0, 0, 0], [Math.PI, 0, 0], [Math.PI / 2, 0, 0]]
 let product = products[0]
 const lid = document.querySelector('#lid')
@@ -59,17 +62,31 @@ function requestRender() {
 
 // 阴影跟随机身下沿的投影，水平观察顶部或底部时淡出。
 const foot = new THREE.Vector3()
-function render() {
+function render(now) {
   pending = null
   if (!camera.view) return
-  const aligned = ((selected > 0 && selected < 4) || (compare && selected === 0)) && !animation
-  if (aligned) {
-    // 正交视图只渲染 ortho，滚轮仍用透视相机计算指针方向。
-    camera.updateMatrixWorld()
+  if (selected === -1 && alignment > 0) {
+    alignment = THREE.MathUtils.clamp((releaseEnd - now) / 160, 0, alignment)
+    if (alignment > 0) requestRender()
+  }
+  let active = camera
+  if (alignment > 0) camera.updateMatrixWorld()
+  if (alignment === 1) {
     ortho.position.copy(camera.position)
     ortho.quaternion.copy(camera.quaternion)
+    active = ortho
+  } else if (alignment > 0) {
+    // 同步拉远镜头和增加焦距，保持中心平面大小，避免切入正交时轮廓跳变。
+    const zoom = 1 / (1 - 0.995 * alignment)
+    const shift = controls.getDistance() * (zoom - 1)
+    transition.copy(camera)
+    transition.translateZ(shift)
+    transition.zoom = zoom
+    transition.near += shift
+    transition.far += shift
+    transition.updateProjectionMatrix()
+    active = transition
   }
-  const active = aligned ? ortho : camera
   renderer.render(scene, active)
   document.body.classList.toggle('close-up', controls.getDistance() < distance * 0.9)
   const { width: w, height: h } = camera.view
@@ -112,6 +129,10 @@ function resize() {
 }
 
 let animation
+function alignmentFor(index) {
+  return (index > 0 && index < 4) || (compare && index === 0) ? 1 : 0
+}
+
 function select(index) {
   selected = index
   buttons.forEach((button, i) => button.setAttribute('aria-pressed', i === index))
@@ -136,6 +157,7 @@ function closeUp(d) {
 }
 
 function showView(index, immediate = false) {
+  if (!immediate && index === selected) return
   cancelAnimationFrame(animation)
   select(index)
   const focus = index === 4
@@ -145,10 +167,11 @@ function showView(index, immediate = false) {
   const target = controls.target.clone()
   const from = new THREE.Spherical().setFromVector3(camera.position.clone().sub(target))
   const fromRoll = model.rotation.z
+  const fromAlignment = alignment
   const delta = azimuth - from.theta
   const turn = Math.atan2(Math.sin(delta), Math.cos(delta))
   const start = performance.now()
-  const reduced = immediate || matchMedia('(prefers-reduced-motion: reduce)').matches
+  const reduced = immediate || reduceMotion.matches
   function move(now) {
     const t = reduced ? 1 : THREE.MathUtils.smootherstep(now - start, 0, 560)
     controls.target.lerpVectors(target, end, t)
@@ -157,6 +180,7 @@ function showView(index, immediate = false) {
       THREE.MathUtils.lerp(from.phi, Math.PI / 2 + tilt, t),
       from.theta + turn * t).add(controls.target)
     model.rotation.z = THREE.MathUtils.lerp(fromRoll, roll, t)
+    alignment = THREE.MathUtils.lerp(fromAlignment, alignmentFor(index), t)
     animation = t < 1 ? requestAnimationFrame(move) : null
     controls.update()
     requestRender()
@@ -169,6 +193,8 @@ function manualView() {
   if (selected === -1) return
   cancelAnimationFrame(animation)
   animation = null
+  if (reduceMotion.matches) alignment = 0
+  releaseEnd = performance.now() + 160 * alignment
   select(-1)
 }
 
@@ -312,6 +338,7 @@ function loadProduct(view) {
   }
   views[0] = book && closed ? [-0.35, -0.86, 0] : product.view
   select(view?.selected ?? 0)
+  alignment = alignmentFor(selected)
   if (selected === -1) {
     model.rotation.z = view.roll
     controls.target.copy(view.target).multiplyScalar(distance)

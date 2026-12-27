@@ -67,8 +67,10 @@ function cushion(cup,outer,inner,gasket,r) {
   // 同一截面绕耳罩轴扫掠，外侧为连续铝壳，内侧保留耳垫中孔。
   const profile = (rows,mat) => {
     const curve = new THREE.CatmullRomCurve3(rows.map(p => new THREE.Vector3(...p)))
+    const point = new THREE.Vector3()
     add(cup,sweep(112,(rows.length-1)*6,(u,v) => {
-      const {x,y,z} = curve.getPoint(v)
+      if (u === 0) curve.getPoint(v,point)
+      const {x,y,z} = point
       return [x,y*signed(Math.cos(u*2*Math.PI),0.76),Math.min(r,z)*signed(Math.sin(u*2*Math.PI),0.76)]
     }),mat,0,0,0)
   }
@@ -119,12 +121,14 @@ export function createPodsMax(d,withTextures = false) {
   const chrome = surface(0xd9d9d9,0.2,0.94)
   const inside = surface(0x35394a,0.88,0,{ map: foam.map })
   canopy(model,d,band,net)
+  const pad = new THREE.Group()
+  cushion(pad,metal,foam,inside,d.depth/2)
   for (const side of [-1,1]) {
     const cup = group(model)
     cup.name = side > 0 ? '右耳罩' : '左耳罩'
     cup.scale.x = side
     cup.rotation.z = -side*0.485
-    cushion(cup,metal,foam,inside,d.depth/2)
+    cup.add(pad.clone())
     controls(cup,side,metal,dark,chrome)
     const box = new THREE.Box3().setFromObject(cup,true)
     const x = d.width/2-5.39

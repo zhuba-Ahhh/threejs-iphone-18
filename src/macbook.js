@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { coating, finishModel } from './finishes.js'
-import { add, disc, display, group, mark, slab, surface } from './geometry.js'
+import { add, disc, display, group, instances, mark, slab, surface } from './geometry.js'
 import { grille, panel } from './ports.js'
 import { texture } from './textures.js'
 
@@ -29,7 +29,6 @@ function keyboard(deck, first, maps) {
   kb.scale.z = 0.5
   add(kb, slab(280, 114.5, 0.28, 4.05, 0.13), well, 0, 0, 0.015)
   const shapes = new Map()
-  const caps = []
   const pitch = 18.5
   for (const [row, keys] of rows.entries()) {
     let left = -15 * pitch / 2
@@ -40,11 +39,8 @@ function keyboard(deck, first, maps) {
       const w = u * pitch - 1.78
       const h = row === 5 && col >= 7 ? 7.95 : 17.2
       const key = w + '/' + h
-      if (!shapes.has(key)) shapes.set(key, slab(w, h, 0.81, 1.87, 0.385))
-      const cap = (dy, text) => {
-        add(kb, shapes.get(key), graphite, x, y + dy, 0.511)
-        caps.push({ x, y: y + dy, text, row, col })
-      }
+      if (!shapes.has(key)) shapes.set(key, { geometry: slab(w, h, 0.81, 1.87, 0.385), caps: [] })
+      const cap = (dy, text) => shapes.get(key).caps.push({ x, y: y + dy, z: 0.511, text, row, col })
       cap(h < 10 ? -4.62 : 0, label)
       if (row === 5 && col === 8) cap(4.62, '▲')
       if (row === 0 && col === 13) {
@@ -53,6 +49,9 @@ function keyboard(deck, first, maps) {
       }
       left += u * pitch
     }
+  }
+  for (const { geometry, caps } of shapes.values()) {
+    instances(kb, geometry, graphite, caps).name = '键帽'
   }
   if (!maps) return
   const legends = texture(2240, 920, ctx => {
@@ -65,7 +64,7 @@ function keyboard(deck, first, maps) {
       ctx.font = size + 'px -apple-system, Arial, sans-serif'
       ctx.fillText(text, x, -y)
     }
-    for (const { x, y, text, row, col } of caps) {
+    for (const { caps } of shapes.values()) for (const { x, y, text, row, col } of caps) {
       if (row === 0 && col > 0 && col < 13) {
         label(symbols[col - 1], x, y + 2.4, 4)
         label(text, x, y - 4.9, 2.55)
