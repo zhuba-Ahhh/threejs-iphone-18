@@ -2,7 +2,7 @@
 
 用 Three.js 构建的非官方三维模型，涵盖 iPhone、iPad、Mac、Apple Watch 和 AirPods。可自由旋转、缩放、换色，或在同一比例下对照 iPhone 18 Pro 与 Pro Max。
 
-[**打开在线预览**](https://zhuba-ahhh.github.io/threejs-iphone-18/) · [查看九组模型细节](./preview/detail-views.png)
+[**打开在线预览**](https://zhuba-ahhh.github.io/threejs-iphone-18/) · [查看交互示例](./preview/interactive.png) · [查看九组模型细节](./preview/detail-views.png)
 
 [![iPhone 18 Pro 与 Pro Max 同尺度背面对照](./preview/quick-pair.png)](https://zhuba-ahhh.github.io/threejs-iphone-18/)
 
@@ -14,16 +14,27 @@
 
 **点左上角机型名**，选择 iPhone、iPad、Mac、Watch 或 AirPods，再点机型。MacBook Pro 和台式机都在 Mac 下。面板内用左右键切换系列，上下键浏览机型，回车确认。点当前机型、面板外部或按 Esc 返回。
 
-切回看过的机型时，会恢复该机型的配色、角度、缩放、平移、开合盖和表带状态。刷新或重新打开页面后恢复默认设置。面板里的[缩略图](./src/thumbnails.js)跟随配色和开合、拆带状态更新，选定机型后才创建三维模型。
+切回看过的机型时，会恢复配色、视角、亮屏状态、开合角度、耳机位置、表带和表盘。刷新或重新打开页面后恢复默认设置。面板里的[缩略图](./src/thumbnails.js)跟随配色和开合、拆带状态更新，选定机型后才创建三维模型。
 
 [竖屏预览](./preview/quick-mobile.png) · [横屏预览](./preview/quick-landscape.png) · [同尺度对照](./preview/quick-pair.png) · [换色后的菜单](./preview/quick-menu.png) · [竖屏菜单](./preview/picker-mobile.png) · [横屏菜单](./preview/picker-landscape.png) · [桌面菜单](./preview/picker-desktop.png)
 
 [Apple Watch 与 AirPods](./preview/wearables.png) · [配色一览](./preview/colors.png) · [双机对照](./preview/pro-comparison.png) · [手机窄屏](./preview/colors-mobile.png) · [Mac 与 iPad 合集](./preview/collection.png)
 
 - 点色样切换外观，或用 Tab 聚焦后按左右键。换色会保留视角和开合状态。
-- 拖动或单指旋转，滚轮或双指缩放。放大后可右键拖动或双指平移。轻点模型会保留当前视角。手机横屏时，左侧换色，右侧切换视角。也可聚焦画布后用方向键、加减键。
-- 「概览」和「重置视角」恢复取景。「正面」「背面」「侧面」停稳后为正交视图。「镜头」「键盘」或「接口」可直达细节。两款 MacBook Pro 展开看键盘，合盖看侧面接口。
+- 点按普通部件会以触点为中心放大，再点可进一步看细节。拖动或单指旋转，滚轮或双指缩放。放大后可右键拖动或双指平移。手机横屏时，左侧换色，右侧切换视角。也可聚焦画布后用方向键、加减键。
+- 「概览」和「重置视角」恢复取景。「正面」「背面」「侧面」停稳后为正交视图。「镜头」「键盘」或「接口」可直达细节。系统开启减少动态效果后，按钮直接切到目标状态。
 - 两款 Pro 在同尺度对照中底边对齐，背面左侧是 Pro。两组色样可独立切换，与单机视图共享选择。其他单款预览与合集各自适应画面大小。
+
+## 直接操作模型
+
+| 机型 | 操作 |
+| --- | --- |
+| iPhone | 切到「侧面」点按侧边按钮开关屏幕，点相机控制进入镜头特写。音量键与操作按钮演示按压回弹。顶部「息屏」「亮屏」会转到正面，iPad 和 iMac 也能切换屏幕。 |
+| MacBook Pro | 在上盖或屏幕上竖拖调整角度，横拖旋转整机。也可拖动角度滑杆，或聚焦滑杆用方向键微调。合盖会熄屏，展开后恢复。0° 至 135° 是展示范围。 |
+| Apple Watch | 点「表冠」，在表冠上拖动或轻点，切换三种表盘。用「换表带」轮换原配、蓝色编织、金属网带。也可以拆下表带看背部。 |
+| AirPods 5、AirPods Pro 3 | 点耳机或「放回」「取出」让两只耳机一起进出充电槽。合盖前耳机会先归位，重新开盖后再点「取出」。 |
+
+![模型交互状态示例](./preview/interactive.png)
 
 ## Apple Watch 和 AirPods
 
@@ -39,8 +50,8 @@
 | [AirPods Max 2](https://www.apple.com.cn/airpods-max/specs/) | 整机 168.6 × 187.3 × 83.4 | [蓝色](./preview/airpods-max-2.png)、午夜色、星光色、紫色、橙色 |
 
 - 手表先选尺寸，再切换配色。Series 12 改为陶瓷后会更新实际外廓和尺寸文字。点「拆带」后切到「背面」看传感器，点「表冠」查看侧键。表壳测量含表镜，排除表带、冠钮、侧键与背部传感器凸起。
-- AirPods 5 和 Pro 3 开盖时采用悬浮分解展示，点「耳机」看近景，合盖后点「接口」看底部。分别在左右耳机各自的坐标系和盒盖闭合时测量。Max 2 按图中佩戴角度确定外廓，点「旋钮」看右耳罩。
-- 表带各选一种代表性样式，颜色与表壳搭配。表盘图案自行绘制，时间与读数仅作示意。表带弧度、孔位、传感器分布、耳机曲面、耳塞、充电槽、转轴、网面和耳垫都是看图估算。未模拟佩戴、充电、传感或声学功能。
+- AirPods 5 和 Pro 3 默认悬浮展示，点「耳机」看近景，合盖后点「接口」看底部。分别在左右耳机各自的坐标系和盒盖闭合时测量。Max 2 按图中佩戴角度确定外廓，点「旋钮」看右耳罩。
+- 原配表带跟随表壳换色。编织和金属网带是外观示意，未核实实物兼容性。表盘图案自行绘制，时间与读数仅作示意。表带弧度、孔位、传感器分布、耳机曲面、耳塞、充电槽、转轴、网面和耳垫都是看图估算。未模拟佩戴、充电、传感或声学功能。
 
 ## iPhone、iPad 和 Mac 配色
 
@@ -85,7 +96,7 @@
 编辑源码时，安装 Node.js 22 或更高版本并在项目目录执行 `npm ci`。离线预览无需安装依赖。
 
 - `npm run dev` 启动 [本地预览](http://127.0.0.1:5180/)，修改后刷新。
-- `npm test` 测量各机身、合盖笔记本、主机、带支架 iMac、表壳与表镜、耳机及合盖充电盒。另检查摄像头位置和凸起、光圈通光孔、键帽和定位凸条、接口和指槽凹入、触点、扬声器孔、走线孔、换色前后外廓和双机配色独立性。
+- `npm test` 测量各机身、合盖笔记本、主机、带支架 iMac、表壳与表镜、耳机及合盖充电盒。另检查圆角轮廓、侧键点选、镜头和光圈、键帽与定位凸条、接口与开孔、换色、上盖角度、表带和表盘、耳机归位与开合。
 - `npm run build` 将 [页面模板](./src/index.html) 和源码打包到根目录的 `index.html`。
 
 推送到 `main` 或向 `main` 提交拉取请求时，[GitHub Actions](./.github/workflows/pages.yml) 会依次执行 `npm ci`、`npm test` 和 `npm run build`。只有推送到 `main` 且全部检查通过，才会把本次生成的 `index.html` 发布到 GitHub Pages。[查看运行记录](https://github.com/zhuba-Ahhh/threejs-iphone-18/actions/workflows/pages.yml)
@@ -102,6 +113,12 @@ const model = createProduct(device, true)
 model.setFinish('银色')
 scene.add(model)
 ```
+
+两款笔记本可调用 `model.setAngle(68)` 直接调整上盖角度。带充电盒的耳机支持 `model.setPose(0)` 合盖、`model.setPose(1)` 开盖入盒、`model.setPose(2)` 取出，允许连续取值。手表用 `createProduct(device, true, false, 1)` 创建编织带版本，最后一个参数 0、1、2 对应原配、编织、金属网带。调用 `model.setFace(1)` 可切换彩色表盘。
+
+**交互复核** 离线 Chrome 在 1280 × 850、320 × 568、440 × 956 和 568 × 320 下检查 22 个入口的概览、特写、按钮与点选范围。另用模拟触控操作上盖、表冠、耳机、侧键和双指缩放，检查快速反向操作和静止后停止绘制。WebKit 中抽查了 16 个入口。测试文件只加载自身，控制台没有错误或警告。
+
+**轮廓复核** 以 [Apple 购买页](https://www.apple.com.cn/shop/buy-iphone/iphone-18-pro) 的酒红色背视图为参照，按机身高度对齐模型正交渲染，在左上角距顶边 1 至 13 毫米处各取一行。Pro 和 Pro Max 的横向边缘偏差绝对值平均约 0.15 和 0.10 毫米。这只反映两张图中该处的轮廓吻合度，不能作为整机或加工精度。
 
 **移动端与性能** 画布按需绘制，同一帧内只渲染最后一次操作。为控制高分屏开销，画布最高按 2 倍像素密度绘制，总像素不超过 400 万。Chrome 模拟了 12 种窗口和安全区组合，在 8 个机型入口分别检查概览与特写，未发现控件相互重叠或超出安全区。
 

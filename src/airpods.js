@@ -3,7 +3,7 @@ import { MarchingCubes } from 'three/addons/objects/MarchingCubes.js'
 import { add, disc, group, ring, slab, surface } from './geometry.js'
 import { panel, rectangle } from './ports.js'
 import { texture } from './textures.js'
-import { sweep } from './wear.js'
+import { signed, sweep } from './wear.js'
 
 const fifth = { name: 'AirPods 5', width: 50.1, height: 46.2, depth: 21.2, bud: [18.3,30.2,18.1] }
 export const airpods = [
@@ -166,20 +166,31 @@ function caseHalf(parent,d,lid,plastic,lining) {
     panel(base,w-2*rx,depth-2*rz,plastic,holes,0.48)
   }
   const deck = new THREE.Shape(outline)
-  const a = pro ? 13.27 : 10.8
+  // 充电槽沿耳柄下沉，外圈和壳顶的开孔取同一组点。
+  const stem = pro ? 8.84 : 5.34
+  const mouth = []
   const pocket = sweep(96,32,(u,v) => {
-    const angle = u*2*Math.PI, b = v*Math.PI/2
-    return [a*Math.sin(b)*Math.cos(angle),-(lid ? 8.32 : 8.86)*Math.cos(b),8.92*Math.sin(b)*Math.sin(angle)]
+    const angle = u*2*Math.PI, c = Math.cos(angle), s = Math.sin(angle)
+    const x = (pro ? 14.49 : 10.66)*signed(c,0.77)
+    const z = (pro ? 9.96 : 9.58)*signed(s,0.77)
+    if (v === 1) mouth.push(new THREE.Vector2(x,-z))
+    if (lid) {
+      const t = v*Math.PI/2, k = Math.sin(t)**0.56
+      return [x*k,-9.1*Math.cos(t),z*k]
+    }
+    const k = Math.sin(THREE.MathUtils.clamp((v-0.25)*2,0,1)*Math.PI/2)
+    const y = v < 0.25 ? -24.5+v*50 : v < 0.75 ? -12+3.4*(2*v-0.5)**3 : (v-1)*34.4
+    return [THREE.MathUtils.lerp(stem+3.62*c,x,k),y,THREE.MathUtils.lerp(3.62*s,z,k)]
   })
   for (const sign of [-1,1]) {
     const x = sign*w/4
-    deck.holes.push(new THREE.Path().absellipse(x,0,a,8.92,0,Math.PI*2))
-    add(shell,pocket,lining,x,-0.085,0)
+    deck.holes.push(new THREE.Path(mouth.map(p => new THREE.Vector2(x+p.x,p.y))))
+    add(shell,pocket,lining,x,-0.085,0).scale.x = sign
     if (!lid) {
-      const well = group(shell,x+sign*2.17,-8.12,0)
+      const well = group(shell,x+sign*stem,-24.6,0)
       well.rotation.x = -Math.PI/2
-      add(well,disc(3.62,0.27),surface(0x7d7e87,0.42),0,0,0)
-      add(well,disc(3.09,0.07),surface(0x42444b,0.51),0,0,0.14)
+      add(well,disc(3.64,0.27),surface(0x42444b,0.51),0,0,0)
+      for (const dz of [-1.33,1.33]) add(well,disc(0.81,0.48),surface(0xe7cc96,0.29,0.78),0,dz,0.32)
     }
   }
   add(shell,new THREE.ShapeGeometry(deck,48),plastic,0,-0.085,0).rotation.x = -Math.PI/2
@@ -199,11 +210,11 @@ export function createAirPods(d,withTextures = false,closed = false) {
   const hinge = group(body,0,0,-depth/2+1.2)
   const lid = group(hinge,0,0,depth/2-1.2)
   caseHalf(lid,d,true,plastic,lining)
-  if (!closed) hinge.rotation.x = -1.845
+  hinge.name = '盒盖转轴'
   const hingeWidth = w*0.54
-  add(body,slab(hingeWidth,3.47,1.83,1.42,0.42),aluminum,0,-1.71,-depth/2+0.92)
+  add(body,slab(hingeWidth,3.47,0.84,1.42,0.36),aluminum,0,-1.71,-depth/2+0.43)
   for (const i of [-1,0,1]) {
-    const pivot = add(body,disc(0.95,hingeWidth/3-0.12),aluminum,hingeWidth*i/3,0.28,-depth/2+1.02)
+    const pivot = add(body,disc(0.46,hingeWidth/3-0.12),aluminum,hingeWidth*i/3,0.12,-depth/2+0.49)
     pivot.rotation.y = Math.PI/2
   }
   add(body,disc(0.68,0.084),surface(0x57c78f,0.53,0,{ emissive: 0x299354 }),0,-5.12,depth/2-0.042)
@@ -213,13 +224,12 @@ export function createAirPods(d,withTextures = false,closed = false) {
     add(loop,slab(4.35,8.92,0.67,2.16,0.29),aluminum,0,0,0)
     for (const side of [-1,1]) add(loop,disc(1.53,0.16),surface(0x323236,0.5),0,side*1.97,0.31)
   }
-  if (closed) return model
   const bud = earpiece(d,plastic,withTextures)
   const right = bud.clone()
+  const holders = []
   for (const side of [-1,1]) {
-    const holder = group(model,side*w*0.262,seam+29.3+side*2.41,0.86)
-    holder.rotation.y = -side * (pro ? 0.815 : 0.835)
-    holder.rotation.z = side * 0.048
+    const holder = group(model)
+    holders.push({ holder, side })
     const item = side === -1 ? bud : right
     item.name = side === -1 ? '左耳机' : '右耳机'
     item.scale.x *= -side
@@ -238,5 +248,20 @@ export function createAirPods(d,withTextures = false,closed = false) {
     }
     holder.add(item)
   }
+  // 0 合盖，1 开盖在盒内，2 取出。耳柄离开充电槽后才向外转动。
+  model.setPose = pose => {
+    model.pose = THREE.MathUtils.clamp(pose,0,2)
+    hinge.rotation.x = -1.845*Math.min(1,model.pose)
+    const lift = Math.max(0,model.pose-1)
+    const turn = THREE.MathUtils.smoothstep(lift,0.52,1)
+    for (const { holder, side } of holders) {
+      holder.visible = model.pose > 0
+      holder.position.set(side * THREE.MathUtils.lerp(w/4+(pro ? 2.95 : 0),w*0.262,turn),
+        seam + THREE.MathUtils.lerp(-1.15,29.3+side*2.41,lift),0.86*turn)
+      holder.rotation.y = -side * THREE.MathUtils.lerp(Math.PI/2,pro ? 0.815 : 0.835,turn)
+      holder.rotation.z = side*0.048*turn
+    }
+  }
+  model.setPose(closed ? 0 : 2)
   return model
 }

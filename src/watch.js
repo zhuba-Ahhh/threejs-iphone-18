@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { add, disc, display, group, instances, ring, slab, surface } from './geometry.js'
 import { coating, finishModel } from './finishes.js'
 import { rectangle } from './ports.js'
-import { themedTexture } from './textures.js'
+import { satin, texture, themedTexture } from './textures.js'
 import { crown, signed, sweep } from './wear.js'
 
 export const watches = [
@@ -13,7 +13,7 @@ export const watches = [
   { id: 'se40', name: 'Apple Watch SE 3', detail: '40 毫米', width: 34, height: 40, thickness: 10.7, pixels: [324,394] }
 ]
 
-function drawDial(ctx, color, ultra, se) {
+function drawDial(ctx, color, ultra, se, face) {
   const { type } = color
   const light = color.name === '夜蓝色'
   const dial = light ? '#222632' : color.dial
@@ -59,7 +59,35 @@ function drawDial(ctx, color, ultra, se) {
   }
   ctx.lineCap = 'round'
   ctx.lineJoin = 'round'
-  if (ultra || type !== '铝金属') {
+  if (face === 1) {
+    // 彩色轨道与三根指针共用同一圆心。
+    ctx.fillStyle = '#070911'
+    ctx.fillRect(0,0,416,496)
+    const glow = ctx.createConicGradient(-Math.PI/2,208,248)
+    for (const [j,ink] of ['#ff9278','#ffcc7f','#d8f7b4','#7fe6ec','#9793ff','#f89ac5','#ff9278'].entries()) {
+      glow.addColorStop(j/6,ink)
+    }
+    for (let i = 0; i < 60; i++) {
+      ctx.save()
+      ctx.translate(208,248)
+      ctx.rotate(i*Math.PI/30)
+      ctx.fillStyle = i%5 ? '#737684' : '#e6ecff'
+      ctx.fillRect(-1.5,-190,3,i%5 ? 6 : 14)
+      ctx.restore()
+    }
+    for (const [i,amount] of [0.846,0.15,0.5].entries()) {
+      const r = 149-i*26
+      arc(208,248,r,'#202431',18)
+      arc(208,248,r,glow,18,amount)
+      const a = amount*Math.PI*2
+      arc(208+Math.sin(a)*r,248-Math.cos(a)*r,5,'#fff',5)
+    }
+    text('10:09',208,243,'600 54px Arial','#ffffff')
+    text('星期三',208,287,'500 20px sans-serif','#b6bbd2')
+    return
+  }
+  if (face === 2) ultra = !ultra && type !== '铝金属'
+  if (face === 2 || ultra || type !== '铝金属') {
     const analog = !ultra
     const count = ultra ? 160 : 60
     for (let i = 0; i < count; i++) {
@@ -79,7 +107,7 @@ function drawDial(ctx, color, ultra, se) {
       ctx.restore()
     }
     if (analog) {
-      text('1 星期二',208,163,'600 25px sans-serif')
+      text('1 星期三',208,163,'600 25px sans-serif')
       subdial(129,252,0)
       subdial(287,252,2)
       subdial(208,334,1)
@@ -132,6 +160,59 @@ function drawDial(ctx, color, ultra, se) {
     text('10:09',204,222,'320px "Times New Roman"',dial,0.526)
   }
   for (let i = 0; i < 3; i++) subdial(208 + (i-1)*(ultra ? 108 : 120),ultra ? 403 : 420,i)
+}
+
+// 编织带保留两侧收边和独立的后扣，网眼按表带曲面展开。
+function wovenBand(parent, h, mesh, withTextures) {
+  const w = h < 44 ? 20 : 22
+  const reach = h < 44 ? 54 : 59
+  const map = withTextures ? texture(128,128,ctx => {
+    ctx.fillStyle = mesh ? '#787878' : '#3a3b4b'
+    ctx.fillRect(0,0,128,128)
+    ctx.lineCap = 'round'
+    for (let j = -1; j < 9; j++) for (let i = -1; i < 9; i++) {
+      const x = i*16, y = j*16, flip = j%2 ? -1 : 1
+      for (const [dy,width,color] of [[2,13,'#15141e'],[0,11,'#bababe'],[-2,4,'#ffffff']]) {
+        ctx.beginPath()
+        ctx.moveTo(x,y+dy)
+        ctx.lineTo(x+12,y+flip*9+dy)
+        ctx.strokeStyle = color
+        ctx.lineWidth = width
+        ctx.stroke()
+      }
+    }
+  }) : null
+  if (map) {
+    map.wrapS = map.wrapT = THREE.RepeatWrapping
+    map.repeat.set(mesh ? 15 : 9, mesh ? 27 : 14)
+  }
+  const fabric = surface(mesh ? 0xd4cec4 : 0x4c608a,mesh ? 0.36 : 0.82,mesh ? 0.65 : 0,{ map })
+  const path = new THREE.CubicBezierCurve3(new THREE.Vector3(0,h/2-2,-1),
+    new THREE.Vector3(0,h/2+20,-12),new THREE.Vector3(0,h/2+18,-reach),new THREE.Vector3(0,9,-reach))
+  const p = new THREE.Vector3(), t = new THREE.Vector3()
+  const loop = sweep(56,80,(u,v) => {
+    if (!u) {
+      path.getPointAt(v,p)
+      path.getTangentAt(v,t)
+    }
+    const a = 2*Math.PI*u
+    const x = (w/2+4*Math.max(0,1-v*9)**2)*signed(Math.cos(a),0.31)
+    const z = (mesh ? 0.9 : 1.45)*signed(Math.sin(a),0.48)
+    return [x,p.y+t.z*z,p.z-t.y*z]
+  })
+  // 横向按实际宽度分配经线，避免表带中部被拉伸。
+  const { position, uv } = loop.attributes
+  for (let i = 0; i < uv.count; i++) {
+    const half = w/2 + 4*Math.max(0,1-uv.getY(i)*9)**2
+    const u = (1-position.getX(i)/half)/4
+    uv.setX(i,uv.getX(i) < 0.5 ? u : 1-u)
+  }
+  for (const sign of [-1,1]) add(parent,loop,fabric,0,0,0).scale.y = sign
+  const clasp = group(parent,0,0,-reach)
+  const metal = surface(0xc8c2b9,0.34,0.78)
+  add(clasp,slab(w+0.6,21,3.5,3.2,1.06),mesh ? metal : surface(0x303951,0.65),0,0,0)
+  add(clasp,slab(w-1.1,16.8,0.98,2.44,0.44),mesh ? metal : fabric,0,0,-1.66)
+  add(clasp,slab(w-5.4,0.74,0.27,0.35,0.13),surface(0x1d222a,0.6),0,-6,-2.1)
 }
 
 function strap(parent, h, ultra, metal) {
@@ -229,7 +310,7 @@ function sensor(parent, t, se, ultra, metal) {
   }
 }
 
-export function createWatch(d, withTextures = false, bare = false) {
+export function createWatch(d, withTextures = false, bare = false, band = 0) {
   const { width: w,height: h,thickness: t } = d
   const ultra = d.id === 'ultra4', se = d.id.startsWith('se')
   const model = new THREE.Group()
@@ -237,6 +318,10 @@ export function createWatch(d, withTextures = false, bare = false) {
   const shell = group(head)
   shell.name = '表壳'
   const metal = coating('metal',0.27,0.73)
+  const brushed = withTextures && !se ? satin(true) : null
+  if (brushed) metal.addEventListener('dispose', () => {
+    if (!metal.roughnessMap) brushed.dispose()
+  })
   const seal = surface(0x121116,0.51,0.14)
   const glass = surface(0x050509,0.135,0.16,{ envMapIntensity: 0.34 })
   const r = w * (ultra ? 0.305 : 0.316)
@@ -253,7 +338,8 @@ export function createWatch(d, withTextures = false, bare = false) {
   const front = t/2-(ultra ? 0.14 : 0.04)
   add(shell,slab(w-border,h-border,lip+0.4,r-border/2,ultra ? 0.31 : 2.92,[],0.09),glass,0,0,front-(lip+0.4)/2)
   const [dw, dh] = d.pixels.map(n => n * 25.4/326)
-  const map = withTextures ? themedTexture(832,992,(ctx,c) => drawDial(ctx,c,ultra,se)) : null
+  model.face = 0
+  const map = withTextures ? themedTexture(832,992,(ctx,c) => drawDial(ctx,c,ultra,se,model.face)) : null
   const screen = add(model,slab(dw,dh,0.045,dw*0.286,0.019),map ? display(map,0.09) : glass,0,0,front+0.0175)
   screen.name = '显示屏'
   const right = group(head,w/2,0,-0.42)
@@ -294,14 +380,31 @@ export function createWatch(d, withTextures = false, bare = false) {
     add(slot,slab(w*0.59,2.49,0.84,1.24,0.38),seal,0,0,0)
   }
   sensor(head,t,se,ultra,metal)
-  if (!bare) strap(model,h,ultra,metal)
+  const bandName = ['原配表带','编织表带','金属网带'][band]
+  if (!bare) {
+    const loop = group(model)
+    loop.name = bandName
+    if (band) wovenBand(loop,h,band === 2,withTextures)
+    else strap(loop,h,ultra,metal)
+  }
+  let finish
+  model.setFace = index => {
+    model.face = (index % 3 + 3) % 3
+    map?.repaint(finish)
+  }
   return finishModel(model,d.id,color => {
+    finish = color
     const ceramic = color.type === '陶瓷'
     const [width,height,depth] = ceramic ? d.ceramic : [w,h,t]
     head.scale.set(width/w,height/h,depth/t)
     screen.position.z = depth/2 - (ultra ? 0.14 : 0.04) + 0.0175
     metal.metalness = ceramic ? 0.04 : 0.74
-    metal.roughness = ceramic ? 0.13 : color.type === '钛金属' && !ultra ? 0.18 : 0.35
-    model.detail = height + ' 毫米 · ' + color.type
+    const titanium = color.type === '钛金属'
+    metal.roughness = ceramic ? 0.13 : titanium ? (ultra ? 0.44 : 0.25) : 0.35
+    if (brushed && !!metal.roughnessMap !== titanium) {
+      metal.roughnessMap = titanium ? brushed : null
+      metal.needsUpdate = true
+    }
+    model.detail = height + ' 毫米 · ' + color.type + (bare ? '' : ' · ' + bandName)
   })
 }

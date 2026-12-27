@@ -67,6 +67,21 @@ for (const [i, spec] of phones.entries()) {
   const box = name => new Box3().setFromObject(model.getObjectByName(name), true)
   const body = box('中框').union(box('显示屏')).getSize(new Vector3())
   checkSize(spec.name, body.toArray(), [[71.9, 150, 8.75], [78, 163.4, 8.75]][i])
+  // 以官网背视图的顶边为基准，检查圆角在不同高度的内缩量。
+  for (const [offset, inset] of [[1, 8.3], [3, 4.7], [7, 1.6], [11, 0.3]]) {
+    const ray = new Raycaster(new Vector3(body.x, body.y / 2 - offset, 0), new Vector3(-1, 0, 0))
+    const edge = ray.intersectObject(model.getObjectByName('中框'))[0].point.x
+    assert.ok(Math.abs(body.x / 2 - edge - inset) < 0.25, spec.name + ' 圆角 ' + offset)
+  }
+  near(spec.height / 2 - box('侧边按钮').getCenter(new Vector3()).y, 55.6)
+  assert.equal(model.getObjectByName('防尘网').count, 10)
+  for (const key of ['侧边按钮', '相机控制', '操作按钮', '音量加', '音量减']) {
+    const center = box(key).getCenter(new Vector3())
+    const direction = new Vector3(-Math.sign(center.x), 0, 0)
+    const ray = new Raycaster(center.addScaledVector(direction, -4), direction)
+    const hit = ray.intersectObject(model)[0].object
+    assert.ok(hit.name === key || hit.parent.name === key, key)
+  }
   const lenses = ['主摄', '超广角', '长焦'].map(name => box(name).getCenter(new Vector3()))
   near(lenses[0].distanceTo(lenses[1]), spec.lensSpacing)
   assert.ok(lenses[1].distanceTo(lenses[2]) > 2 * spec.lensRadius)
@@ -103,6 +118,14 @@ for (const [i, spec] of books.entries()) {
   }
   checkSize(spec.name + ' 合盖', [closed.x, closed.z, closed.y],
     [[312.6, 221.2, 15.5], [355.5, 244.2, 16]][i])
+  const lid = book.getObjectByName('上盖')
+  for (const angle of [0, 16, 57, 107, 135, 0]) {
+    book.setAngle(angle)
+    near(lid.rotation.x, (90 - angle) * Math.PI / 180)
+    near(lid.position.z, -spec.depth / 2)
+    if (!angle || angle > 22) near(book.getObjectByName('显示屏').material.emissiveIntensity, angle ? 1 : 0)
+  }
+  assert.equal(book.getObjectByName('hdmi 触点').count, 19)
 }
 
 for (const [i, spec] of tablets.entries()) {
@@ -131,6 +154,8 @@ for (const [i, spec] of computers.entries()) {
   for (const name of ['机壳', '底座']) body.expandByObject(model.getObjectByName(name), true)
   const size = body.getSize(new Vector3())
   assert.equal(model.getObjectsByProperty('name', 'vertical').length, i ? 6 : 5)
+  assert.equal(model.getObjectByName('hdmi 触点').count, 19)
+  assert.equal(model.getObjectsByProperty('name','usbA 触点').length, i ? 2 : 0)
   for (const sign of [-1, 1]) {
     const y = i ? 23.26 : 21.88
     const ray = new Raycaster(new Vector3(0, y, sign * size.z), new Vector3(0, 0, -sign))
@@ -191,6 +216,16 @@ for (const [id, sizes] of Object.entries(watchCases)) {
   assert.ok(model.getObjectByName('旋钮滚花'))
   assert.equal(Boolean(model.getObjectByName('操作按钮')),id === 'ultra4')
   if (id === 'ultra4') assert.equal(model.getObjectByName('表带开孔')?.count, 52)
+  for (const [band, name] of ['原配表带','编织表带','金属网带'].entries()) {
+    const watch = createProduct(products.find(d => d.id === id), false, false, band)
+    assert.ok(watch.getObjectByName(name))
+    const wheel = watch.getObjectByName('数码表冠')
+    assert.deepEqual([1,2,3,-1].map(index => {
+      watch.setFace(index)
+      return watch.face
+    }), [1,2,0,2])
+    assert.equal(watch.getObjectByName('数码表冠'), wheel)
+  }
   for (const color of finishes[id]) {
     model.setFinish(color.name)
     model.updateMatrixWorld()
@@ -219,6 +254,17 @@ for (const d of products.filter(d => d.bud)) {
     assert.ok(z < d.depth/2-0.5 && z > d.depth/2-1.2)
   }
   const open = createProduct(d)
+  for (const pose of [0, 0.5, 1, 1.5, 2]) {
+    open.setPose(pose)
+    near(open.getObjectByName('盒盖转轴').rotation.x, -1.845 * Math.min(pose, 1))
+    const ears = ['左耳机','右耳机'].map(name => new Box3().setFromObject(open.getObjectByName(name).parent, true))
+    assert.ok(ears[0].max.x < ears[1].min.x)
+    if (pose === 2) assert.ok(ears.every(b => b.min.y > d.height*0.185))
+    if (pose <= 1) for (const b of ears) {
+      assert.ok(b.max.y < d.height/2 && b.min.y > -d.height/2)
+      assert.ok(b.max.z < d.depth/2 && b.min.z > -d.depth/2)
+    }
+  }
   open.updateMatrixWorld()
   const left = open.getObjectByName('左耳机'), right = open.getObjectByName('右耳机')
   assert.ok(!new Box3().setFromObject(left,true).intersectsBox(new Box3().setFromObject(right,true)))
@@ -233,4 +279,4 @@ checkSize('AirPods Max 2',new Box3().setFromObject(headset,true).getSize(new Vec
 assert.equal(headset.getObjectsByProperty('name','数码旋钮').length,1)
 assert.equal(headset.getObjectsByProperty('name','USB-C').length,1)
 assert.equal(finishes.podsmax.length,5)
-console.log('通过手表各材质尺寸与屏幕可见性、耳机及充电盒外廓、USB-C 和扬声器开孔检查。')
+console.log('通过侧键点选、上盖角度、接口触点、手表尺寸及表带表盘、耳机出入盒与开合检查。')

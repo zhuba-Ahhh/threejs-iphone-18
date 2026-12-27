@@ -43,10 +43,10 @@ export function createIPhone18({ wallpaper = null, lens = null, frost = null } =
 
 export function front(phone, d, dark, wallpaper = null, lens = null) {
   const { width: w, height: h, thickness: t, corner: r, bezel } = d
-  const glass = surface(0x070811, 0.16, 0.1, { envMapIntensity: 0.22 })
-  const cover = slab(w - 1.84, h - 1.84, 0.62, r - 0.92, 0.29)
+  const glass = surface(0x06070c, 0.105, 0.05, { envMapIntensity: 0.3 })
+  const cover = slab(w - 1.84, h - 1.84, 0.62, r - 0.92, 0.29, [], 0.29, d.roundness)
   add(phone, cover, glass, 0, 0, t / 2 - 0.34).name = '前玻璃'
-  const panel = slab(w - 2 * bezel, h - 2 * bezel, 0.06, r - bezel, 0.025)
+  const panel = slab(w - 2 * bezel, h - 2 * bezel, 0.06, r - bezel, 0.025, [], 0.025, d.roundness)
   add(phone, panel, display(wallpaper), 0, 0, t / 2 - 0.03).name = '显示屏'
 
   const { islandWidth: iw, islandHeight: ih, islandTop } = d
@@ -54,9 +54,22 @@ export function front(phone, d, dark, wallpaper = null, lens = null) {
   add(phone, slab(iw, ih, 0.04, ih / 2, 0.018), glass, 0, y, t / 2).name = '灵动岛'
   add(phone, disc(1.23, 0.035), dark, iw / 2 - 3.02, y, t / 2 + 0.015)
   add(phone, disc(0.98, 0.04), surface(0x192242, 0.23, 0.6, { map: lens }), iw / 2 - 3.02, y, t / 2 + 0.03)
-  add(phone, slab(d.speaker ?? 11.8, 0.4, 0.15, 0.2, 0.055), dark, 0, h / 2 - 1.12, t / 2 - 0.086)
+  const length = d.speaker ?? 11.8
+  const earpiece = add(phone, slab(length, 0.4, 0.15, 0.2, 0.055), dark, 0, h / 2 - 1.12, t / 2 - 0.086)
+  const slots = Array.from({ length: Math.floor((length - 0.5) / 0.3) }, (_, i) =>
+    ({ x: i * 0.3 - length / 2 + 0.38, y: 0, z: 0.079 }))
+  instances(earpiece, new THREE.PlaneGeometry(0.092, 0.26), surface(0x35363d, 0.42, 0.68), slots)
 
   return cover
+}
+
+export function sideKey(side, name, y, width, length, metal, dark, inset) {
+  const touch = name === '相机控制'
+  add(side, slab(width + 0.34, length + 0.34, 0.13, width / 2 + 0.17, 0.055), dark, 0, y, -0.032)
+  const key = add(side, slab(width, length, touch ? 0.2 : 0.63, width / 2, touch ? 0.09 : 0.22),
+    metal, 0, y, touch ? 0 : 0.16)
+  key.name = name
+  if (touch) add(key, slab(width - 0.46, length - 0.46, 0.11, width / 2 - 0.23, 0.05), inset, 0, 0, 0.08)
 }
 
 function sides(phone, frame, metal, edge, dark) {
@@ -71,18 +84,13 @@ function sides(phone, frame, metal, edge, dark) {
       add(side, slab(frame - 2 * bevel + 0.25, 1, 0.08, 0.12, 0.03), seam,
         0, y * (height / 2 - (y > 0 ? 19.5 : 16.7)), -0.021)
     }
-    const keys = sign < 0 ? [[40.8, 6.95], [26.55, 11.25], [12.28, 11.25]]
-      : [[19.55, 17.65], [-47.1, 16.35]]
-    for (const [y, length] of keys) {
-      const touch = y < 0
-      const w = touch ? 4.15 : 2.78
-      add(side, slab(w + 0.34, length + 0.34, 0.13, (w + 0.34) / 2, 0.055), dark, 0, y, -0.032)
-      add(side, slab(w, length, touch ? 0.2 : 0.65, w / 2, touch ? 0.09 : 0.22),
-        touch ? edge : metal, 0, y, touch ? 0 : 0.17)
-      if (touch) {
-        add(side, slab(w - 0.46, length - 0.46, 0.14, (w - 0.46) / 2, 0.06),
-          coating('seam', 0.22, 0.34), 0, y, 0.055)
-      }
+    if (sign < 0) {
+      sideKey(side, '操作按钮', 40.8, 2.78, 6.95, metal, dark)
+      sideKey(side, '音量加', 26.55, 2.78, 11.25, metal, dark)
+      sideKey(side, '音量减', 12.28, 2.78, 11.25, metal, dark)
+    } else {
+      sideKey(side, '侧边按钮', 19.55, 2.78, 17.65, metal, dark)
+      sideKey(side, '相机控制', -47.1, 4.15, 16.35, edge, dark, coating('seam', 0.22, 0.34))
     }
   }
 }
@@ -90,6 +98,7 @@ function sides(phone, frame, metal, edge, dark) {
 export function bottom(phone, width, height, metal, edge, dark, d = dimensions) {
   const { portWidth: w, portHeight: h, holeRadius } = d
   const base = new THREE.Group()
+  base.name = '底部接口'
   base.position.y = -d.height / 2
   base.rotation.x = Math.PI / 2
   phone.add(base)
@@ -104,6 +113,7 @@ export function bottom(phone, width, height, metal, edge, dark, d = dimensions) 
     .absarc((h - w) / 2, 0, h / 2, Math.PI / 2, Math.PI * 1.5)
   plate.holes.push(capsule(w, h))
   const holes = []
+  const screws = []
   const screw = new THREE.Shape()
   for (let i = 0; i < 40; i++) {
     const angle = i * Math.PI / 20
@@ -117,12 +127,19 @@ export function bottom(phone, width, height, metal, edge, dark, d = dimensions) 
       holes.push({ x, y: 0, z: 0 })
     }
     const x = sign * 6.86
-    add(base, disc(0.8, 0.05), dark, x, 0, -0.009)
-    add(base, disc(0.68, 0.06), metal, x, 0, 0.003)
-    add(base, new THREE.ShapeGeometry(screw), dark, x, 0, 0.04)
+    screws.push({ x, y: 0, z: 0 })
   }
+  instances(base, disc(0.8, 0.05).translate(0, 0, -0.009), dark, screws)
+  instances(base, ring([[0.72, 0], [0.63, 0.046], [0.37, 0.046], [0.31, 0.026], [0, 0.026]], 36), metal, screws)
+  instances(base, new THREE.ShapeGeometry(screw).translate(0, 0, 0.036), dark, screws)
   const lip = ring([[holeRadius + 0.11, 0.006], [holeRadius, 0.012], [holeRadius, -0.16]], 48)
   instances(base, lip, edge, holes).name = '底部孔沿'
+  const mesh = new THREE.Shape(new THREE.Path().absarc(0, 0, holeRadius, 0, 2 * Math.PI).getPoints(16))
+  for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) {
+    if (i*i + j*j <= 5) mesh.holes.push(new THREE.Path().absarc(i * 0.236, j * 0.236, 0.096, 0, 2 * Math.PI))
+  }
+  instances(base, new THREE.ShapeGeometry(mesh, 3).translate(0, 0, -1.07),
+    surface(0x34343c, 0.54, 0.47), holes).name = '防尘网'
   const cut = new THREE.ExtrudeGeometry(plate, { depth: 1.3, bevelEnabled: false })
   add(base, cut, [metal, dark], 0, 0, -1.3).name = '底部开孔'
   add(base, new THREE.PlaneGeometry(width, height), dark, 0, 0, -1.31)

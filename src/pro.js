@@ -1,11 +1,11 @@
 import * as THREE from 'three'
 import { coating, finishModel } from './finishes.js'
 import { add, disc, group, mark, ring, slab, surface } from './geometry.js'
-import { bottom, front } from './iphone.js'
+import { bottom, front, sideKey } from './iphone.js'
 
 // 外廓来自国行规格页，其余单位为毫米，按同尺度技术图估计。
 const shared = {
-  thickness: 8.75, corner: 13.55, bevel: 1.45, bezel: 2.26,
+  thickness: 8.75, corner: 14.55, roundness: 0.885, bevel: 1.52, bezel: 2.51,
   islandWidth: 15.9, islandHeight: 6.1, islandTop: 4.78, speaker: 25.6,
   portWidth: 9.4, portHeight: 3.3, holeRadius: 0.71, leftHoles: 5,
   inset: 3.98, shelfHeight: 40.32, shelfRise: 1.72, lensRise: 1.96,
@@ -27,8 +27,8 @@ export function createPro(d, maps = {}) {
   const black = surface(0x0a0a10, 0.39, 0.36, { envMapIntensity: 0.33 })
   const chassis = group(phone, 0, 0, -0.155)
   const depth = t - 0.31
-  const finish = coating('metal', metal.roughness, metal.metalness, { map: maps.shell ?? null })
-  add(chassis, slab(w, h, depth, corner, bevel, [2]), finish, 0, 0, 0).name = '中框'
+  const finish = coating('metal', 0.39, 0.64, { map: maps.shell ?? null, roughnessMap: maps.satin ?? null })
+  add(chassis, slab(w, h, depth, corner, bevel, [2], bevel, d.roundness), finish, 0, 0, 0).name = '中框'
   bottom(chassis, w - 2 * corner, depth - 2 * bevel, metal, trim, black, d)
   sides(chassis, d, depth, metal, trim, black)
   front(phone, d, black, maps.wallpaper, maps.lens)
@@ -36,7 +36,7 @@ export function createPro(d, maps = {}) {
   rear.rotation.y = Math.PI
   const pane = new THREE.MeshPhysicalMaterial({
     name: 'glass', map: maps.frost ?? null, metalness: 0.36, roughness: 0.49,
-    clearcoat: 0.17, clearcoatRoughness: 0.32
+    clearcoat: 0.25, clearcoatRoughness: 0.38, envMapIntensity: 0.75, roughnessMap: maps.satin ?? null
   })
   const inset = 3.65
   const glassHeight = h - 49 - inset
@@ -44,7 +44,7 @@ export function createPro(d, maps = {}) {
   add(rear, slab(w - 2 * inset + 0.28, glassHeight + 0.28, 0.21, 9.64, 0.09),
     coating('seam', 0.55), 0, y, -0.089)
   add(rear, slab(w - 2 * inset, glassHeight, 0.26, 9.5, 0.12), pane, 0, y, -0.09).name = '玻璃背板'
-  mark(rear, coating('logo', 0.23, 0.25, { map: maps.logo ?? null }), 20.5, y + 6.55, 0.055)
+  mark(rear, coating('logo', 0.23, 0.25, { map: maps.logo ?? null }), 20.5, y + 5.1, 0.055)
   plateau(rear, d, metal, trim, black, maps)
   return finishModel(phone, d.id)
 }
@@ -65,23 +65,17 @@ function sides(body, d, depth, metal, trim, black) {
       add(side, new THREE.PlaneGeometry(2.3, 1.16), seam,
         sign * (depth / 2 + 0.009), y, -bevel - 1.15).rotation.y = sign * Math.PI / 2
     }
-    const keys = sign < 0 ? [[31.5, 6.65], [44.4, 10.65], [58.05, 10.65]]
-      : [[51.1, 16.9], [height - 27.7, 16.65]]
-    for (const [top, length] of keys) {
-      const touch = top > 90
-      const w = touch ? 4.35 : 2.86
-      const y = height / 2 - top
-      add(side, slab(w + 0.33, length + 0.33, 0.13, w / 2 + 0.165, 0.06), black, 0, y, -0.04)
-      add(side, slab(w, length, touch ? 0.2 : 0.63, w / 2, touch ? 0.09 : 0.23),
-        touch ? trim : metal, 0, y, touch ? 0 : 0.16)
-      if (touch) add(side, slab(w - 0.48, length - 0.48, 0.1, w / 2 - 0.24, 0.04),
-        coating('key', 0.22, 0.45), 0, y, 0.08).name = '相机控制'
-    }
     if (sign < 0) {
+      sideKey(side, '操作按钮', height / 2 - 34.3, 2.86, 6.65, metal, black)
+      sideKey(side, '音量加', height / 2 - 48.5, 2.86, 10.65, metal, black)
+      sideKey(side, '音量减', height / 2 - 62.6, 2.86, 10.65, metal, black)
       const y = 43 - height / 2
       add(side, slab(3.33, 18.42, 0.08, 1.66, 0.035), black, 0, y, -0.026)
       add(side, slab(3.08, 18.17, 0.1, 1.54, 0.045), metal, 0, y, -0.018).name = '卡托'
       add(side, disc(0.48, 0.04), black, 0, y - 7.36, 0.035)
+    } else {
+      sideKey(side, '侧边按钮', height / 2 - 55.6, 2.86, 17.35, metal, black)
+      sideKey(side, '相机控制', 27.7 - height / 2, 4.35, 16.65, trim, black, coating('key', 0.22, 0.45))
     }
   }
 }
@@ -91,7 +85,7 @@ function plateau(rear, d, metal, trim, dark, maps) {
   const y = height / 2 - inset - shelfHeight / 2
   const widthTop = width - 2 * inset
   const shelf = group(rear, 0, y)
-  const plate = coating('metal', 0.36, 0.59, { map: maps.plate ?? null })
+  const plate = coating('metal', 0.4, 0.59, { map: maps.plate ?? null, roughnessMap: maps.satin ?? null })
   add(shelf, slab(widthTop, shelfHeight, shelfRise + 0.02, 9.64, 0.33, [4], -1.38),
     plate, 0, 0, (shelfRise - 0.02) / 2).name = '相机平台'
   const x = lensX - width / 2
@@ -108,7 +102,7 @@ function plateau(rear, d, metal, trim, dark, maps) {
   add(flash, ring([[3.34, 0.01], [3.24, 0.14], [3.01, 0.075]]), surface(0xcecacf, 0.24, 0.67), 0, 0, 0)
   const lidar = group(shelf, edgeX, -10.2, shelfRise)
   add(lidar, disc(3.56, 0.07), trim, 0, 0, 0.004)
-  add(lidar, disc(3.36, 0.099), surface(0x050509, 0.17, 0.05, { envMapIntensity: 0.09 }), 0, 0, 0.01).name = '激光雷达'
+  add(lidar, disc(3.36, 0.099), surface(0x151517, 0.22, 0.12, { envMapIntensity: 0.23 }), 0, 0, 0.01).name = '激光雷达'
   add(lidar, ring([[3.34, 0.06], [3.21, 0.09], [3.11, 0.068]]), dark, 0, 0, 0)
   add(lidar, disc(1.11, 0.065), surface(0x090914, 0.21, 0.31, { envMapIntensity: 0.13 }), 0, 1.06, 0.043)
   add(shelf, disc(0.7, 0.08), trim, edgeX, 0, shelfRise)
@@ -119,8 +113,8 @@ function camera(mount, d, index, metal, trim, lens) {
   const { lensRadius: r, lensRise: dz } = d
   add(mount, ring([[r + 0.52, -dz - 0.02], [r + 0.21, -dz + 0.09], [r + 0.04, -dz + 0.34],
     [r, -0.41], [r - 0.07, -0.23]]), metal, 0, 0, 0)
-  add(mount, ring([[r - 0.07, -0.23], [r - 0.22, -0.03], [r - 0.32, 0],
-    [r - 0.84, 0], [r - 1.03, -0.085]]), trim, 0, 0, 0)
+  add(mount, ring([[r - 0.07, -0.23], [r - 0.19, -0.06], [r - 0.32, 0],
+    [r - 0.48, 0], [r - 0.54, -0.04], [r - 0.84, -0.04], [r - 1.03, -0.085]]), trim, 0, 0, 0)
 
   // 独立的消光筒、光阑和内镜片在斜视时产生视差。
   const iris = [2.14, 3.34, 3.97][index]
@@ -133,20 +127,28 @@ function camera(mount, d, index, metal, trim, lens) {
   add(mount, ring([[iris + 0.69, -0.29], [iris + 0.48, -0.24],
     [iris + 0.32, -0.29], [iris + 0.04, -0.55]]), bezel, 0, 0, 0)
 
-  const glass = surface(0x111323, 0.15, 0.17, {
-    emissive: lens ? 0xffffff : 0x18172b, emissiveMap: lens ?? null, envMapIntensity: 0.19
+  const glass = surface(0x131526, 0.1, 0.33, {
+    emissive: lens ? 0xffffff : 0x18172b, emissiveMap: lens ?? null, envMapIntensity: 0.34
   })
-  add(mount, disc(iris, 0.09), glass, 0, 0, -1.04).rotation.z = [0.3, -0.16, -0.1][index]
-  if (index === 1) aperture(mount, iris)
+  const optic = new THREE.SphereGeometry(iris, 48, 10, 0, Math.PI * 2, 0, Math.PI / 2).rotateX(Math.PI / 2)
+  const pos = optic.attributes.position
+  const pupil = index === 1 ? 1.46 : iris
+  for (let j = 0; j < pos.count; j++) {
+    optic.attributes.uv.setXY(j, 0.5 + pos.getX(j) / (2 * pupil), 0.5 + pos.getY(j) / (2 * pupil))
+  }
+  optic.scale(1, 1, 0.32 / iris)
+  add(mount, optic, glass, 0, 0, -1.1).rotation.z = [0.3, -0.16, -0.1][index]
+  if (index === 1) aperture(mount, iris, pupil)
   const cover = new THREE.MeshPhysicalMaterial({
     color: 0x111622, transparent: true, opacity: 0.21, depthWrite: false,
-    roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.12, envMapIntensity: 0.53
+    roughness: 0.095, clearcoat: 0.85, clearcoatRoughness: 0.1, envMapIntensity: 0.49,
+    specularColor: 0x959aff, iridescence: 0.32, iridescenceIOR: 1.38
   })
   add(mount, ring([[6.79, -0.056], [6.63, -0.038], [4.2, -0.021], [0, -0.01]]), cover, 0, 0, 0)
 }
 
-function aperture(mount, radius) {
-  const turn = Math.PI / 3, hole = 1.46, sweep = 0.63
+function aperture(mount, radius, hole) {
+  const turn = Math.PI / 3, sweep = 0.63
   const blade = new THREE.Shape()
   blade.moveTo(hole, 0)
   blade.lineTo(radius * Math.cos(sweep), radius * Math.sin(sweep))

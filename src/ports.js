@@ -68,6 +68,12 @@ export function panel(parent, width, height, material, holes, corner = 0) {
     } else if (type === 'usbA' || type === 'hdmi') {
       const plug = add(socket, slab(11.42, 1.1, 1.8, 0.2, 0.1), steel, type === 'usbA' ? -1.43 : 0, 0, -1.31)
       if (type === 'usbA') plug.rotation.z = Math.PI / 2
+      const pads = []
+      const usb = type === 'usbA'
+      for (let i = 0; i < (usb ? 4 : 19); i++) {
+        pads.push({ x: usb ? (i - 1.5) * 2.4 : (i - 9) * 0.52, y: usb || i % 2 ? -0.55 : 0.55, z: 0.14 })
+      }
+      instances(plug, new THREE.BoxGeometry(usb ? 0.84 : 0.26, 0.04, 1.34), contact, pads).name = type + ' 触点'
     } else if (type === 'mag' || type === 'ethernet') {
       const n = type === 'mag' ? 5 : 8
       if (n === 5) add(socket, slab(17.36, 3.69, 0.45, 1.84, 0.15), steel, 0, 0, -0.86)

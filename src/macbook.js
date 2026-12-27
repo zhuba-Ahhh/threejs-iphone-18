@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { coating, finishModel } from './finishes.js'
 import { add, disc, display, group, instances, mark, slab, surface } from './geometry.js'
 import { grille, panel } from './ports.js'
-import { texture } from './textures.js'
+import { satin, texture } from './textures.js'
 
 export const books = [
   { id: 'liquid', name: 'MacBook Pro 14 英寸', detail: 'M6 · Liquid 视网膜 XDR',
@@ -115,7 +115,8 @@ function keyboard(deck, first, maps) {
 }
 
 function wallpaper(oled) {
-  return texture(1750, 1130, ctx => {
+  return texture(2188, 1413, ctx => {
+    ctx.scale(1.25, 1.25)
     ctx.fillStyle = '#030407'
     ctx.fillRect(0, 0, 1750, 1130)
     if (oled) {
@@ -179,7 +180,7 @@ export function createBook(d, maps = false, angle = 107) {
   const { width: w, depth, height, lid, size: [sw, sh], track } = d
   const oled = d.id === 'oled'
   const body = new THREE.Group()
-  const metal = coating('metal', 0.55, 0.72, { envMapIntensity: 0.51 })
+  const metal = coating('metal', 0.62, 0.72, { envMapIntensity: 0.51, roughnessMap: maps ? satin() : null })
   const black = surface(0x0d0e12, 0.41, 0.28, { envMapIntensity: 0.3 })
   const foot = 1.04, seam = 0.6, top = height - lid - seam
   const r = 10.2, lower = 3.45, upper = 0.49
@@ -218,20 +219,27 @@ export function createBook(d, maps = false, angle = 107) {
   for (const sign of [-1,1]) add(hinge, disc(2.16, 14), metal, 0, 0, sign * (hingeWidth / 2 - 7))
 
   const screen = group(body, 0, height - lid / 2, -depth / 2)
-  screen.position.y -= 1.29 * Math.sin(THREE.MathUtils.degToRad(angle))
   screen.name = '上盖'
-  screen.rotation.x = THREE.MathUtils.degToRad(90 - angle)
   add(screen, slab(w, depth, lid - 0.37, r, 0.84), metal, 0, depth / 2, -0.185)
   add(screen, slab(w - 1.15, depth - 1.15, 0.49, r - 0.55, 0.2), black, 0, depth / 2, lid / 2 - 0.27)
   const back = group(screen, 0, depth / 2, -lid / 2)
   back.rotation.y = Math.PI
   mark(back, surface(0x232426, 0.18, 0.84, { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -8 }), 46.3, 0, 0)
   const margin = (w - sw) / 2, front = lid / 2
+  const panelGlass = display(maps ? wallpaper(oled) : null, 0.083)
   add(screen, slab(sw, sh, 0.08, oled ? 6.4 : 5.51, 0.039),
-    display(maps ? wallpaper(oled) : null, 0.022), 0, depth - margin - sh / 2, front - 0.04).name = '显示屏'
+    panelGlass, 0, depth - margin - sh / 2, front - 0.04).name = '显示屏'
   const camY = depth - margin - (oled ? 5.2 : 3.57)
   add(screen, slab(oled ? 12.21 : 35.4, oled ? 6.92 : 8.11, 0.056, oled ? 3.46 : 2.32, 0.023),
     black, 0, camY, front + 0.005).name = oled ? '灵动岛' : '屏幕开口'
   add(screen, disc(1.45, 0.046), surface(0x1c2332, 0.17, 0.67), 0, camY, front + 0.04)
+  body.setAngle = degrees => {
+    body.angle = THREE.MathUtils.clamp(degrees, 0, 135)
+    const tilt = THREE.MathUtils.degToRad(body.angle)
+    screen.rotation.x = Math.PI / 2 - tilt
+    screen.position.y = height - lid / 2 - 1.29 * Math.sin(tilt)
+    panelGlass.emissiveIntensity = THREE.MathUtils.smoothstep(body.angle, 6, 22)
+  }
+  body.setAngle(angle)
   return finishModel(body, d.id)
 }

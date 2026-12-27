@@ -31,8 +31,9 @@
       position: fixed;
       transform: translate(-50%, -50%);
       aspect-ratio: 7.5;
-      background: radial-gradient(ellipse closest-side, #25305440, #2e3b551c 48%, transparent);
-      filter: blur(6px);
+      background: radial-gradient(ellipse 31% 17% at 50% 42%, #16192742, transparent),
+        radial-gradient(ellipse closest-side, #25305436, #2e3b551c 48%, transparent);
+      filter: blur(4px);
     }
     header {
       display: flex;
@@ -76,10 +77,19 @@
       transition: background 160ms, color 160ms;
     }
     svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round }
-    #reset, #lid { border: 1px solid #1b2f4c20; background: #ffffffd9; padding: 0 16px; font-size: 13px }
-    #lid { margin-left: auto; margin-right: 9px; white-space: nowrap }
-    #lid[hidden] { display: none }
-    #reset:hover, #lid:hover, button:hover { background: #e9edf2; color: #161920 }
+    #reset, #actions { border: 1px solid #1b2f4c20; background: #fffffff0; border-radius: 32px; font-size: 13px }
+    #reset { padding: 0 16px }
+    #actions {
+      display: flex; align-items: center; margin-left: auto; margin-right: 9px; padding: 0 3px;
+      pointer-events: auto; white-space: nowrap; backdrop-filter: blur(14px);
+    }
+    #actions button { height: 40px; padding: 0 13px; color: #333945 }
+    #actions button svg { width: 17px; height: 17px }
+    #angle { display: flex; align-items: center; gap: 8px; padding: 0 4px 0 13px }
+    #angle output { min-width: 32px; text-align: right; font-variant-numeric: tabular-nums }
+    #angle input { width: 96px; margin: 0; height: 40px; cursor: ew-resize; accent-color: #30343b }
+    #actions[hidden], #actions [hidden] { display: none }
+    #reset:hover, button:hover { background: #e9edf2; color: #161920 }
     button:focus-visible, canvas:focus-visible { outline: 2px solid #3979cd; outline-offset: 1px }
     button[aria-pressed=true] { color: white; background: #22252c }
     #stepper {
@@ -127,7 +137,7 @@
       appearance: none; display: grid; place-items: center; cursor: pointer;
       width: clamp(36px, 3.1vw, 43px); height: 41px; margin: 0; border-radius: 100%;
     }
-    input::before {
+    input[type=radio]::before {
       content: ''; width: 25px; height: 25px; border-radius: 100%;
       background: linear-gradient(145deg, #fff4, transparent 50%, #0001),
         linear-gradient(135deg, var(--face, var(--finish)) 50%, var(--finish) 50%);
@@ -141,13 +151,13 @@
       padding: 8px 10px 4px; background: #ffffffef; border-radius: 17px;
       box-shadow: 0 3px 22px #17234313;
     }
-    p span::after { content: '拖动旋转 · 滚轮缩放' }
+    p span::after { content: '点按特写 · 拖动旋转 · 滚轮缩放' }
     .close-up p, .close-up #detail { display: none }
     .close-up #model { background: #fffffff2; padding: 9px 12px; border-radius: 28px }
     .close-up h1 { font-size: clamp(13px, 4vw, 15px); letter-spacing: -0.3px }
     .close-up #model svg { width: 17px; height: 17px; padding: 2px }
     @media (prefers-reduced-motion: reduce) { input::before, button, #model svg { transition: none } }
-    @media (pointer: coarse) { p span::after { content: '单指旋转 · 双指缩放' } }
+    @media (pointer: coarse) { p span::after { content: '轻点特写 · 单指旋转 · 双指缩放' } }
     @media (min-width: 861px) and (min-height: 531px) { .wide main { top: 55px } }
     @media (max-width: 1180px) and (min-height: 531px), (max-width: 860px) {
       footer { flex-direction: column; gap: 8px; bottom: var(--bottom) }
@@ -157,19 +167,20 @@
       legend { text-align: center; padding: 0; font-size: 12px }
       input[type=radio] { width: min(10.8vw, 44px); height: 44px }
       input::before { width: 23px; height: 23px }
+      main { bottom: calc(var(--bottom) + 96px) }
       main:has(~ footer fieldset) { bottom: calc(var(--bottom) + 122px) }
       p { font-size: 12px; position: static; margin: 0 }
     }
     @media (max-width: 860px) {
       main { inset: calc(var(--top) + 35px) 0 calc(var(--bottom) + 88px) }
-      #stepper { top: calc(100dvh - var(--bottom) - 158px) }
+      #stepper { top: calc(100dvh - var(--bottom) - 166px) }
       header { top: var(--top) }
       footer { gap: 9px }
       p svg { display: none }
       h1 { font-size: 23px }
       #detail { font-size: 12px }
       button { height: 44px; padding: 0 clamp(6px, 2.45vw, 18px); gap: 5px; font-size: 13px }
-      #lid { padding: 0 9px; font-size: 12px }
+      #actions button { height: 42px; padding: 0 11px; font-size: 13px }
       #reset { padding: 0; width: 44px; flex-shrink: 0 }
       #reset span { display: none }
     }
@@ -178,8 +189,14 @@
       header { inset-inline: 16px }
       #detail { font-size: 11px }
     }
+    @media (max-width: 660px) {
+      #actions:not(.single) { position: absolute; top: 56px; left: 50%; transform: translateX(-50%); margin: 0 }
+      main:has(~ header #actions:not(.single,[hidden])) { top: calc(var(--top) + 105px) }
+      #actions.single button { padding: 0 8px }
+      #actions.single svg { display: none }
+    }
     @media (max-width: 455px) {
-      header:has(#lid:not([hidden])) h1 { font-size: clamp(14px, 4.55vw, 20px); letter-spacing: -0.5px }
+      header:has(.single) h1 { font-size: clamp(14px, 4.55vw, 20px); letter-spacing: -0.5px }
       #model { column-gap: 6px }
       #model svg { width: 19px; height: 19px; padding: 3px }
     }
@@ -206,7 +223,7 @@
         inset: var(--top) calc(var(--right) + 92px) var(--bottom) calc(var(--left) + 148px);
       }
       header { inset: var(--top) var(--right) auto var(--left) }
-      #stepper { position: absolute; inset: auto 0 0; transform: none }
+      #stepper { position: fixed; inset: auto calc(var(--right) + 90px) var(--bottom) var(--left); transform: none }
       #palette {
         position: fixed; top: calc(50% - var(--bottom) / 2); left: var(--left); transform: translateY(-50%);
         flex-direction: column; gap: 5px;
@@ -218,7 +235,15 @@
       h1 { display: flex; align-items: center; font-size: clamp(14px, 2.4vw, 19px) }
       #model { max-width: min(32vw, 218px) }
       #model svg { width: 17px; height: 17px; padding: 2px }
-      #lid { position: fixed; left: var(--left); bottom: var(--bottom); height: 44px }
+      #actions, #actions:not(.single) {
+        position: fixed; top: auto; left: calc(50% + (var(--left) - var(--right)) / 2 - 45px);
+        bottom: var(--bottom); margin: 0; transform: translateX(-50%);
+      }
+      #actions button { height: 42px; padding: 0 10px; font-size: 12px }
+      #actions button svg { display: none }
+      #angle { padding: 0 4px }
+      #angle input { width: 83px }
+      main:has(~ header #actions:not([hidden])) { top: var(--top); bottom: calc(var(--bottom) + 48px) }
       footer { inset: var(--top) var(--right) calc(var(--bottom) + 48px) auto }
       p, #reset span { display: none }
       #reset { position: fixed; bottom: var(--bottom); right: calc(var(--right) + 21px); width: 44px; height: 44px; padding: 0 }
@@ -316,7 +341,7 @@
 <body>
   <main>
     <div id="shadow"></div>
-    <canvas tabindex="0" aria-label="三维外观。拖动或方向键旋转，滚轮、双指或加减键缩放。"></canvas>
+    <canvas tabindex="0" aria-label="三维外观。点按部件查看特写，拖动或方向键旋转，滚轮、双指或加减键缩放。"></canvas>
     <div id="stepper" role="group" aria-label="切换同系列机型">
       <button id="previous" aria-keyshortcuts="PageUp">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>
@@ -333,7 +358,19 @@
         <span id="detail"></span>
       </button>
     </h1>
-    <button hidden id="lid">合盖</button>
+    <div id="actions" role="group" aria-label="模型操作" hidden>
+      <label id="angle" hidden>
+        <input id="tilt" aria-label="拖动上盖或调整开合角度" type="range" min="0" max="135" value="107">
+        <output for="tilt">107°</output>
+      </label>
+      <button hidden id="power" title="按下侧边按钮">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v10M7 5a9 9 0 1 0 10 0"/></svg><span>息屏</span>
+      </button>
+      <button hidden id="dial" title="点按或拖动数码表冠切换表盘">换表盘</button>
+      <button hidden id="band">换表带</button>
+      <button hidden id="buds">放回</button>
+      <button hidden id="lid">合盖</button>
+    </div>
     <button id="reset" aria-label="重置视角" title="重置视角">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.8 10A8.5 8.5 0 1 1 5 17M3.5 4.5v5.8h5.8"/></svg>
       <span>重置视角</span>

@@ -1,13 +1,13 @@
 import * as THREE from 'three'
 
 // 逐圈连接横截面，让平面和倒角共用一条光滑的边。开口索引依次为上、左、下、右、背面。
-export function slab(width, height, depth, radius, bevel, openEdges = [], lowerBevel = bevel) {
+export function slab(width, height, depth, radius, bevel, openEdges = [], lowerBevel = bevel, roundness = 0.82) {
   const vertices = [], normals = [], uv = [], indices = []
   // 弧线半径越小，同样的轮廓误差需要的分段越少。
   const steps = Math.min(20, Math.max(6, Math.ceil(6 * Math.sqrt(radius))))
   const count = 4 * (steps + 1)
   const arc = Math.PI / 2
-  const curve = Math.min(width, height) > 2 * radius ? 0.82 : 1
+  const curve = Math.min(width, height) > 2 * radius ? roundness : 1
   const power = (n, p) => Math.sign(n) * Math.abs(n) ** p
 
   for (const side of [-1, 1]) {
@@ -30,7 +30,10 @@ export function slab(width, height, depth, radius, bevel, openEdges = [], lowerB
         const scale = Math.cos(angle) / Math.hypot(nx, ny)
         vertices.push(x, y, z)
         normals.push(nx * scale, ny * scale, fillet < 0 ? -Math.sin(angle) : Math.sin(angle))
-        uv.push(x / width + 0.5, y / height + 0.5)
+        // 机身侧边沿厚度展开纹理，避免在直边上把一列砂纹拉成横条。
+        const wrap = openEdges.includes(4) ? Math.max(0, depth / 2 - z - bevel) :
+          openEdges.length ? Math.max(0, z + depth / 2 - b) : 0
+        uv.push((x - nx * wrap) / width + 0.5, (y - ny * wrap) / height + 0.5)
 
         if (!start || (side === 1 && row === 0 && i % (steps + 1) === steps && openEdges.includes(corner))) continue
         const cur = start + i, next = start + (i + 1) % count
@@ -86,8 +89,8 @@ export function group(parent, x = 0, y = 0, z = 0) {
   return node
 }
 
-export function display(map, envMapIntensity = 0.18) {
-  return surface(0x000000, 0.19, 0, {
+export function display(map, envMapIntensity = 0.24) {
+  return surface(0x010207, 0.115, 0, {
     emissive: 0xffffff, emissiveMap: map, envMapIntensity
   })
 }

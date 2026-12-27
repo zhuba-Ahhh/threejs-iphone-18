@@ -17,8 +17,8 @@ export const tablets = [
 ]
 
 function artwork(id) {
-  return themedTexture(1350, 1870, (ctx, finish) => {
-    ctx.scale(1.35, 1.35)
+  return themedTexture(1620, 2244, (ctx, finish) => {
+    ctx.scale(1.62, 1.62)
     if (id === 'ipad') {
       const colors = [['#ffaad6', '#ff5ead', '#ef005f'], ['#fff28b', '#ffdb16', '#fc8536'],
         ['#fff7f8', '#dfdce6', '#908f99'], ['#70d8ff', '#0595fa', '#171990']]
@@ -198,8 +198,9 @@ export function createTablet(d, maps = false) {
   add(cam, ring([[radius, lift], [radius - 0.27, lift - 0.1], [2.4, lift - 0.13],
     [1.85, lift - 0.36], [1.85, lift - 0.75], [0, lift - 0.75]]), black, 0, 0, 0)
   add(cam, disc(1.85, 0.16), lens, 0, 0, lift - 0.52).name = '后摄'
-  add(cam, disc(radius, 0.06), surface(0x21222a, 0.16, 0.08,
-    { transparent: true, opacity: 0.21, depthWrite: false }), 0, 0, lift - 0.04)
+  add(cam, ring([[radius, -0.09], [radius - 0.18, -0.04], [2.4, -0.02], [0, -0.01]]),
+    new THREE.MeshPhysicalMaterial({ color: 0x21222a, roughness: 0.103, specularColor: 0x9897ff,
+      iridescence: 0.36, transparent: true, opacity: 0.24, depthWrite: false }), 0, 0, lift)
   add(cam, disc(mini ? 0.41 : pro ? 0.75 : 1.02, 0.37), black, pro ? 12.76 : 0, -d.mic, 0.062)
   if (mini || pro) add(cam, disc(2.85, 0.39),
     surface(0xfff8ee, 0.21, 0.1, { map: maps ? texture(256, 256, flashGlass) : null }),

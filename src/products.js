@@ -22,10 +22,10 @@ export const products = [
   podsMax
 ]
 
-export function createProduct(d, withTextures = false, closed = false) {
+export function createProduct(d, withTextures = false, closed = false, band = 0) {
   if (d.id === 'podsmax') return createPodsMax(d, withTextures)
   if (d.bud) return createAirPods(d, withTextures, closed)
-  if (d.family === 'Apple Watch') return createWatch(d, withTextures, closed)
+  if (d.family === 'Apple Watch') return createWatch(d, withTextures, closed, band)
   if (d.id === 'imac') return createIMac(d, withTextures)
   if (d.family === 'Mac') return createDesktop(d, withTextures)
   if (d.family === 'iPad') return createTablet(d, withTextures)

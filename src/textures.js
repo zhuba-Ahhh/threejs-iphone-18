@@ -38,11 +38,8 @@ export function themedTexture(width, height, draw) {
 }
 
 function wallpaper(ctx, color) {
-  if (color.screen) {
-    ctx.scale(1.28, 1.28)
-    return proScreen(ctx, color)
-  }
-  ctx.scale(1.28, 1.28)
+  ctx.scale(1.28, 2780 / 2170)
+  if (color.screen) return proScreen(ctx, color)
   const sky = ctx.createLinearGradient(0, 0, 1000, 2170)
   for (const [t, color] of [[0, '#85cdfa'], [0.27, '#c8dfff'], [0.5, '#708be9'],
     [0.76, '#222159'], [1, '#090f27']]) sky.addColorStop(t, color)
@@ -105,7 +102,7 @@ export function createTextures() {
 
 // 复用小块颗粒纹理，避免每次换色都从画布读回数百万个像素。
 let noise
-export function grain(ctx, amount, blend = 'overlay') {
+export function grain(ctx, amount, blend = 'overlay', stretch = 1) {
   if (!noise) {
     const tile = document.createElement('canvas')
     tile.width = tile.height = 256
@@ -123,12 +120,26 @@ export function grain(ctx, amount, blend = 'overlay') {
   }
   ctx.save()
   ctx.resetTransform()
+  ctx.scale(stretch, 1)
   ctx.shadowColor = 'transparent'
   ctx.globalCompositeOperation = blend
   ctx.globalAlpha = amount / 255
   ctx.fillStyle = noise
   ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height)
   ctx.restore()
+}
+
+// 粗糙度是线性数据。纹理只调制反射，不给浅色金属染色。
+export function satin(brushed = false) {
+  const map = texture(256, 256, ctx => {
+    ctx.fillStyle = '#fff'
+    ctx.fillRect(0, 0, 256, 256)
+    grain(ctx, brushed ? 126 : 87, 'source-over', brushed ? 16 : 1)
+  })
+  map.colorSpace = THREE.NoColorSpace
+  map.wrapS = map.wrapT = THREE.RepeatWrapping
+  map.repeat.set(4, 6)
+  return map
 }
 
 // 两处回折与中央的圆角交界分别画，亮边沿实际曲线延伸。
@@ -186,8 +197,8 @@ export function opticalGlass(ctx) {
     [0.6, '#12121b'], [0.7, '#03040a'], [0.9, '#111219'], [1, '#080910']
   ])
   ctx.globalCompositeOperation = 'screen'
-  ellipse(ctx, 98, 89, 68, 29, -0.68, [[0, '#988dad'], [0.36, '#53538b'], [1, '#313e7600']])
-  ellipse(ctx, 188, 186, 53, 15, -0.79, [[0, '#beaf9d'], [0.45, '#745f80'], [1, '#47335c00']])
+  ellipse(ctx, 97, 76, 70, 28, -0.68, [[0, '#958ca0'], [0.36, '#535373'], [1, '#313e7600']])
+  ellipse(ctx, 182, 184, 53, 15, -0.79, [[0, '#b4a693'], [0.45, '#745f80'], [1, '#47335c00']])
   ellipse(ctx, 165, 167, 20, 9, -0.8, [[0, '#8dceff'], [1, '#17298600']])
   ellipse(ctx, 100, 116, 12, 10, 0, [[0, '#dcd8ff'], [1, '#3e47b900']])
 }
@@ -217,7 +228,8 @@ export function proTextures(d) {
   logo.offset.set(0.5, 0.5)
   return {
     logo,
-    wallpaper: themedTexture(1000, 2170, proScreen),
+    wallpaper: themedTexture(1280, 2780, wallpaper),
+    satin: satin(),
     lens: texture(256, 256, opticalGlass),
     flash: texture(256, 256, flashGlass),
     shell: texture(750, 1530, ctx => {
@@ -234,7 +246,7 @@ export function proTextures(d) {
       ctx.beginPath()
       ctx.roundRect(d.inset, d.inset, d.width - 2 * d.inset, d.shelfHeight, 9.64)
       ctx.fill()
-      grain(ctx, 22, 'source-over')
+      grain(ctx, 34, 'source-over')
     }),
     frost: texture(740, 1150, ctx => {
       const g = ctx.createLinearGradient(0, 0, 680, 1150)
@@ -242,7 +254,7 @@ export function proTextures(d) {
       g.addColorStop(1, '#b3b3b3')
       ctx.fillStyle = g
       ctx.fillRect(0, 0, 740, 1150)
-      grain(ctx, 18, 'source-over')
+      grain(ctx, 29, 'source-over')
     }),
     plate: texture(1024, 600, ctx => {
       const g = ctx.createLinearGradient(0, 0, 740, 600)
@@ -253,10 +265,10 @@ export function proTextures(d) {
       ctx.scale(1024 / (d.width - d.inset * 2), 600 / d.shelfHeight)
       const x = d.lensX - d.inset, y = d.lensY - d.inset
       for (const [cx, cy] of [[x, y], [x, y + d.lensSpacing], [x + d.lensOffset, d.shelfHeight / 2]]) {
-        ellipse(ctx, cx + 0.45, cy + 0.77, 11.7, 11.7, 0,
-          [[0, '#17131b'], [0.65, '#211622ed'], [0.8, '#3525374c'], [1, '#16122200']])
+        ellipse(ctx, cx + 0.68, cy + 0.95, 12.2, 12.2, 0,
+          [[0, '#17131b'], [0.62, '#150e16fa'], [0.77, '#2b172495'], [1, '#16122200']])
       }
-      grain(ctx, 21, 'source-over')
+      grain(ctx, 37, 'source-over')
     })
   }
 }

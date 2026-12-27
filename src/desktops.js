@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { coating, finishModel } from './finishes.js'
 import { add, disc, display, group, mark, ring, slab, surface } from './geometry.js'
 import { grille, panel, rectangle } from './ports.js'
-import { texture, themedTexture } from './textures.js'
+import { satin, texture, themedTexture } from './textures.js'
 
 export const computers = [
   { id: 'macmini', name: 'Mac mini', detail: 'M6 · 银色', width: 127, height: 49.7, foot: 6.06, radius: 20.63,
@@ -100,7 +100,7 @@ export function createDesktop(d, maps = false) {
   const { width: w, height: h, foot, radius } = d
   const studio = d.id === 'studio'
   const body = new THREE.Group()
-  const metal = surface(0xe4e5e8, 0.4, 0.58, { envMapIntensity: 0.84 })
+  const metal = surface(0xe4e5e8, 0.47, 0.58, { envMapIntensity: 0.84, roughnessMap: maps ? satin() : null })
   const dark = surface(0x090a0c, 0.62, 0.17, { envMapIntensity: 0.15 })
   const mid = (foot + h) / 2
   const bevel = 0.66
@@ -145,7 +145,8 @@ export const imac = {
 }
 
 function glassWallpaper() {
-  return themedTexture(1920, 1080, (ctx, { screen }) => {
+  return themedTexture(2400, 1350, (ctx, { screen }) => {
+    ctx.scale(1.25, 1.25)
     ctx.fillStyle = screen[1]
     ctx.fillRect(0, 0, 1920, 1080)
     ctx.transform(1, 0, -0.18, 1, 0, 0)
@@ -161,7 +162,7 @@ function glassWallpaper() {
         ctx.fill()
       }
     }
-    ctx.resetTransform()
+    ctx.setTransform(1.25, 0, 0, 1.25, 0, 0)
     const light = ctx.createLinearGradient(248, 0, 1660, 1080)
     light.addColorStop(0, '#ffffff67')
     light.addColorStop(0.63, screen[4] + '1f')
@@ -174,7 +175,7 @@ function glassWallpaper() {
 export function createIMac(d, maps = false) {
   const { width: w, height, depth, stand, displayHeight: h, thickness: t } = d
   const body = new THREE.Group()
-  const shell = coating('metal', 0.41, 0.6)
+  const shell = coating('metal', 0.47, 0.6, { roughnessMap: maps ? satin() : null })
   const light = coating('light', 0.51, 0.56, { envMapIntensity: 0.56 })
   const white = surface(0xfafafa, 0.41, 0.1, { envMapIntensity: 0.65 })
   const dark = surface(0x0f1720, 0.36, 0.42, { envMapIntensity: 0.18 })
