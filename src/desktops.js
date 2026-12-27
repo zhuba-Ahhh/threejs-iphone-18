@@ -8,23 +8,43 @@ export const computers = [
   { id: 'macmini', name: 'Mac mini', detail: 'M6 · 银色', width: 127, height: 49.7, foot: 6.06, radius: 20.63,
     front: [['vertical', -36.83], ['vertical', -22.04], ['jack', 36.44]],
     back: [['ac2', -31.87], ['ethernet', -10.27], ['hdmi', 8.69], ['vertical', 23.15], ['vertical', 31.62], ['vertical', 40.19]],
-    icons: [['∿', -31.87], ['‹···›', -10.27], ['HDMI', 8.69], ['ϟ', 31.62]] },
+    icons: [['ac', -31.87], ['ethernet', -10.27], ['HDMI', 8.69], ['thunderbolt', 31.62]] },
   { id: 'studio', name: 'Mac Studio', detail: 'M5 Ultra · 银色', width: 197, height: 95, foot: 7.46, radius: 19.84,
     front: [['vertical', -65.38], ['vertical', -50.57], ['sd', -24.24]],
     back: [['vertical', -67.58], ['vertical', -57.96], ['vertical', -48.35], ['vertical', -38.73],
       ['ethernet', -24.46], ['ac3', 0], ['usbA', 20.75], ['usbA', 33.33], ['hdmi', 50.39], ['jack', 67]],
-    icons: [['ϟ', -53.16], ['‹···›', -24.46], ['♆', 26.94], ['HDMI', 50.39], ['Ω', 67]] }
+    icons: [['thunderbolt', -53.16], ['ethernet', -24.46], ['usb', 26.94], ['HDMI', 50.39], ['headphones', 67]] }
 ]
 
+// 端口丝印按毫米绘制，避免系统字体替换符号。
+const symbols = {
+  ac: 'M-1.4 0 Q-0.7 -0.91 0 0 T1.4 0',
+  ethernet: 'M-1.2 -0.89L-1.78 0 -1.2 0.89 M1.2 -0.89L1.78 0 1.2 0.89 M-0.72 0h0.09 M0 0h0.09 M0.72 0h0.09',
+  thunderbolt: 'M0 -1.5H0.61L0 -0.22H0.58L-0.4 1.49 -0.38 0.79 -0.03 0.78 0.14 0.21H-0.56Z',
+  headphones: 'M-1.15 0.63C-1.89 -1.95 1.89 -1.95 1.15 0.63 M-0.99 0.2l0.19 0.93h-0.28l-0.17 -0.9Z M0.99 0.2l-0.19 0.93h0.28l0.17 -0.9Z',
+  usb: 'M0 1.2V-1.34L-0.19 -1H0.19L0 -1.34 M0 0.66L-0.78 0V-0.67 M0 0.25L0.72 -0.28V-0.71h0.27v0.28h-0.43v-0.28Z M0 1.2a0.19 0.19 0 1 0 0.01 0 M-0.78 -0.67a0.16 0.16 0 1 0 0.01 0'
+}
+
 function print(parent, w, h, entries, y, z) {
-  const map = texture(Math.ceil(w * 10), Math.ceil(h * 10), ctx => {
-    ctx.scale(10, 10)
+  const map = texture(Math.ceil(w * 16), Math.ceil(h * 16), ctx => {
+    ctx.scale(16, 16)
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
-    ctx.fillStyle = '#191a1d'
+    ctx.fillStyle = ctx.strokeStyle = '#303034'
+    ctx.lineWidth = 0.22
+    ctx.lineJoin = ctx.lineCap = 'round'
     for (const [label, x] of entries) {
-      ctx.font = (label === 'HDMI' ? 2.47 : h * 0.69) + 'px Arial'
-      ctx.fillText(label, w / 2 + x, h / 2)
+      ctx.save()
+      ctx.translate(w / 2 + x, h / 2)
+      if (symbols[label]) {
+        const path = new Path2D(symbols[label])
+        ctx.stroke(path)
+        if (label === 'thunderbolt') ctx.fill(path)
+      } else {
+        ctx.font = (label === 'HDMI' ? 2.45 : h * 0.69) + 'px Arial'
+        ctx.fillText(label, 0, 0)
+      }
+      ctx.restore()
     }
   })
   add(parent, new THREE.PlaneGeometry(w,h), new THREE.MeshBasicMaterial({
@@ -80,7 +100,7 @@ export function createDesktop(d, maps = false) {
   const { width: w, height: h, foot, radius } = d
   const studio = d.id === 'studio'
   const body = new THREE.Group()
-  const metal = surface(0xd3d4d8, 0.44, 0.72, { envMapIntensity: 0.65 })
+  const metal = surface(0xe4e5e8, 0.4, 0.58, { envMapIntensity: 0.84 })
   const dark = surface(0x090a0c, 0.62, 0.17, { envMapIntensity: 0.15 })
   const mid = (foot + h) / 2
   const bevel = 0.66

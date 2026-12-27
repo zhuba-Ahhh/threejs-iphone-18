@@ -146,8 +146,8 @@ function closeUp(d) {
   if (compare) return at('镜头', Math.PI, -0.06, 0, h / 2 - 28, -5, w * 1.15, 77)
   if (d.family === 'iPhone') return at('镜头', 3.48, -0.13, 0, h / 2 - 25, -5, w * 1.12, 73)
   if (d.family === 'iPad') return at('镜头', 3.58, -0.2, w / 2 - 22, h / 2 - 22, -4, 80, 80)
-  if (d.family === 'Apple Watch') return at('表冠',1.19,-0.16,w/2-6,3,depth/2-6,39,39)
-  if (d.id === 'podsmax') return at('旋钮',1.19,-1.1,76,-3,0,83,55)
+  if (d.family === 'Apple Watch') return at('表冠',0.97,-0.18,w/2-4,5,depth/2-6,35,35)
+  if (d.id === 'podsmax') return at('旋钮',1.28,-0.245,75,0,10,48,31)
   if (d.bud) return closed ? at('接口',0,1.37,0,-h/2,0,w*1.02,32)
     : at('耳机',-0.07,-0.03,0,h/2-17,0,w*1.06,41)
   if (closed) return at('接口', -1.39, -0.14, -w / 2, 0, -depth / 2 + 54, 121, 65)
@@ -312,8 +312,13 @@ function loadProduct(view) {
   document.querySelector('#detail').textContent = body.detail || product.detail
   document.title = product.name
   const span = Math.max(size.x, size.y, size.z)
-  rim.position.set(-0.55 * size.x, 0.67 * size.y, -span)
-  rim.intensity = span ** 2 * (product.family === 'iPad' || product.id === 'imac' ? 0.95 : 0.21)
+  if (product.id === 'podsmax') {
+    rim.position.set(size.x, 0.24 * size.y, 0.55 * size.z)
+    rim.intensity = span ** 2 * 0.74
+  } else {
+    rim.position.set(-0.55 * size.x, 0.67 * size.y, -span)
+    rim.intensity = span ** 2 * (product.family === 'iPad' || product.id === 'imac' ? 0.95 : 0.21)
+  }
   distance = span * 3.15
   // 将深度精度留给相隔不到 0.1 毫米的玻璃、刻线和金属表面。
   camera.near = span * 0.2

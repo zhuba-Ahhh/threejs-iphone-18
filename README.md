@@ -2,7 +2,7 @@
 
 用 Three.js 构建的非官方三维模型，涵盖 iPhone、iPad、Mac、Apple Watch 和 AirPods。可自由旋转、缩放、换色，或在同一比例下对照 iPhone 18 Pro 与 Pro Max。
 
-[**打开在线预览**](https://zhuba-ahhh.github.io/threejs-iphone-18/)
+[**打开在线预览**](https://zhuba-ahhh.github.io/threejs-iphone-18/) · [查看九组模型细节](./preview/detail-views.png)
 
 [![iPhone 18 Pro 与 Pro Max 同尺度背面对照](./preview/quick-pair.png)](https://zhuba-ahhh.github.io/threejs-iphone-18/)
 
@@ -76,6 +76,8 @@
 
 两款 Pro 对照 [Apple 外观图](https://www.apple.com.cn/iphone-18-pro/) 和 [机型识别页](https://support.apple.com/zh-cn/108044) 制作。机身和相机平台分别定宽，镜组相对左上角定位。平台凸起约 1.72 毫米，镜头再高约 1.96 毫米，合计约 3.68 毫米，均为估计。另参考 [Mac 产品页](https://www.apple.com.cn/mac/) 和 [iPad 产品页](https://www.apple.com.cn/ipad/) 的各款外观图，平板按无线局域网版表现。
 
+近景按 [iPhone 配色图](https://www.apple.com.cn/shop/buy-iphone/iphone-18-pro) 和 [iPad](https://www.apple.com.cn/shop/buy-ipad/ipad)、[mini](https://www.apple.com.cn/shop/buy-ipad/ipad-mini)、[Air](https://www.apple.com.cn/shop/buy-ipad/ipad-air)、[Pro](https://www.apple.com.cn/shop/buy-ipad/ipad-pro) 的机身比例校准。镜片深度、主摄六片光圈、键盘刻字、触点、表冠凹槽和耳机盒指槽均为看图估计。光圈固定在一个开度。壁纸与表盘用代码绘制，官网照片仅供比对。
+
 **iPhone 18 · 概念模型** 保留原版 [正面](./preview/overview.png)、[背面](./preview/back.png) 和 [窄屏图](./preview/mobile.png)。截至 2026 年 12 月 27 日，未在 [Apple 机型列表](https://www.apple.com.cn/iphone/) 查到标准版正式规格。沿用 [iPhone 17 标准版](https://www.apple.com.cn/iphone-17/specs/) 的高 149.6、宽 71.5、厚 7.95 毫米和竖排双摄作参考。
 
 ## 编辑与验证
@@ -83,7 +85,7 @@
 编辑源码时，安装 Node.js 22 或更高版本并在项目目录执行 `npm ci`。离线预览无需安装依赖。
 
 - `npm run dev` 启动 [本地预览](http://127.0.0.1:5180/)，修改后刷新。
-- `npm test` 测量各机身、合盖笔记本、主机、带支架 iMac、表壳与表镜、耳机及合盖充电盒。另检查摄像头间距和凸起、接口凹入、触点、扬声器孔、走线孔、换色前后外廓和双机配色独立性。
+- `npm test` 测量各机身、合盖笔记本、主机、带支架 iMac、表壳与表镜、耳机及合盖充电盒。另检查摄像头位置和凸起、光圈通光孔、键帽和定位凸条、接口和指槽凹入、触点、扬声器孔、走线孔、换色前后外廓和双机配色独立性。
 - `npm run build` 将 [页面模板](./src/index.html) 和源码打包到根目录的 `index.html`。
 
 推送到 `main` 或向 `main` 提交拉取请求时，[GitHub Actions](./.github/workflows/pages.yml) 会依次执行 `npm ci`、`npm test` 和 `npm run build`。只有推送到 `main` 且全部检查通过，才会把本次生成的 `index.html` 发布到 GitHub Pages。[查看运行记录](https://github.com/zhuba-Ahhh/threejs-iphone-18/actions/workflows/pages.yml)

@@ -2,14 +2,14 @@ import { surface } from './geometry.js'
 
 // 色名按 Apple 中国大陆规格页，色值为展示灯光下的目测近似。标准版为概念配色。
 const pro = [
-  { name: '勃艮第酒红色', metal: 0x733844, glass: 0x5c2533, logo: 0x985863, seam: 0x512633, key: 0x5a2a34,
-    screen: ['#ffbecb', '#d896a3', '#864154', '#491b27', '#240d17'] },
-  { name: '冰川蓝色', metal: 0xc5d6ef, glass: 0xb5c6e3, logo: 0x839bc0, seam: 0x91a3be, key: 0x9fb0c9,
-    screen: ['#b9e9ff', '#95b4e1', '#496894', '#20314f', '#0e182c'] },
-  { name: '银色', metal: 0xe7e6e4, glass: 0xf5f4f2, logo: 0xb8b7b4, seam: 0xb3b2b1, key: 0xc8c7c5,
-    screen: ['#fffffa', '#ebe9e4', '#aaa8a7', '#68666a', '#29292e'] },
-  { name: '黑色', metal: 0x34353b, glass: 0x29292e, logo: 0x58575d, seam: 0x18191f, key: 0x242329,
-    screen: ['#e2e4ed', '#b2b3c5', '#4c4e5b', '#1e2028', '#040408'] }
+  { name: '勃艮第酒红色', metal: 0x753c48, glass: 0x58242f, logo: 0x753a44, seam: 0x48232f, key: 0x5a2a34,
+    screen: ['#ffe8ea', '#d2919e', '#84535d', '#4b292f', '#3d1e24'] },
+  { name: '冰川蓝色', metal: 0xe1edff, glass: 0xdeecff, logo: 0xe3edff, seam: 0x9baabe, key: 0xadbfd9,
+    screen: ['#ffffff', '#f5faff', '#d8e4f8', '#bac9e4', '#a2b2cb'] },
+  { name: '银色', metal: 0xfaf9f7, glass: 0xfffefc, logo: 0xffffff, seam: 0xb3b2b1, key: 0xc8c7c5,
+    screen: ['#ffffff', '#fffcf8', '#efefec', '#d9d8d6', '#c5c4c3'] },
+  { name: '黑色', metal: 0x2f2e32, glass: 0x1b1a1d, logo: 0x4a484b, seam: 0x141416, key: 0x242329,
+    screen: ['#fcfafa', '#c1bfc0', '#646264', '#353436', '#141315'] }
 ]
 const books = [
   { name: '银色', metal: 0xbcbec2, cut: 0x969699 },

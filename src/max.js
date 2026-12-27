@@ -68,11 +68,19 @@ function cushion(cup,outer,inner,gasket,r) {
   const profile = (rows,mat) => {
     const curve = new THREE.CatmullRomCurve3(rows.map(p => new THREE.Vector3(...p)))
     const point = new THREE.Vector3()
-    add(cup,sweep(112,(rows.length-1)*6,(u,v) => {
+    const shell = sweep(112,(rows.length-1)*6,(u,v) => {
       if (u === 0) curve.getPoint(v,point)
       const {x,y,z} = point
       return [x,y*signed(Math.cos(u*2*Math.PI),0.76),Math.min(r,z)*signed(Math.sin(u*2*Math.PI),0.76)]
-    }),mat,0,0,0)
+    })
+    // 耳罩内网是平面织物，按毫米投影，避免经纬线在圆心收束。
+    if (mat === gasket) {
+      const { position, uv } = shell.attributes
+      for (let i = 0; i < position.count; i++) {
+        uv.setXY(i,position.getZ(i)/192,position.getY(i)/48)
+      }
+    }
+    add(cup,shell,mat,0,0,0)
   }
   profile([[-8.3,0,0],[-8.3,43,36],[-8.26,46.5,39.4],[-8.1,47.5,40.2],[-7.1,48.48,41.03],
     [-4.6,49.19,r-0.18],[-1.38,49.41,r],[2.62,49.15,r-0.36],[6.1,47.63,40.21],[9.58,43.81,37.2],
@@ -95,8 +103,7 @@ function controls(cup,side,metal,black,chrome) {
     add(mic,slab(1.46,8.3,0.57,0.71,0.24),black,0,0,0)
   }
   if (side < 0) return
-  const wheel = crown(cup,metal,4.88,2.59)
-  wheel.name = '数码旋钮'
+  const wheel = crown(cup,metal,4.88,2.59,'headphones')
   wheel.position.set(-1.3,46.54,17.15)
   wheel.rotation.x = -1.316
   const key = group(cup,-1.3,46.88,-17.74)
@@ -119,7 +126,7 @@ export function createPodsMax(d,withTextures = false) {
   const net = coating('band',0.82,0,{ map: withTextures ? fabric(true) : null, side: THREE.DoubleSide, alphaTest: 0.31 })
   const dark = surface(0x292b33,0.57,0.26)
   const chrome = surface(0xd9d9d9,0.2,0.94)
-  const inside = surface(0x35394a,0.88,0,{ map: foam.map })
+  const inside = surface(0x253249,0.88,0,{ map: foam.map })
   canopy(model,d,band,net)
   const pad = new THREE.Group()
   cushion(pad,metal,foam,inside,d.depth/2)
@@ -129,6 +136,18 @@ export function createPodsMax(d,withTextures = false) {
     cup.scale.x = side
     cup.rotation.z = -side*0.485
     cup.add(pad.clone())
+    if (withTextures) {
+      const label = texture(128,128,ctx => {
+        ctx.textAlign = 'center'
+        ctx.font = '500 100px Arial'
+        ctx.fillStyle = '#97a4b757'
+        ctx.fillText(side > 0 ? 'R' : 'L',64,99)
+      })
+      const print = add(cup,new THREE.PlaneGeometry(26,26),
+        new THREE.MeshBasicMaterial({ map: label,transparent: true,depthWrite: false }),-10.93,0,0)
+      print.rotation.y = -Math.PI/2
+      print.scale.x = side
+    }
     controls(cup,side,metal,dark,chrome)
     const box = new THREE.Box3().setFromObject(cup,true)
     const x = d.width/2-5.39

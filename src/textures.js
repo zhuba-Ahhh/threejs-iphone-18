@@ -105,7 +105,7 @@ export function createTextures() {
 
 // 复用小块颗粒纹理，避免每次换色都从画布读回数百万个像素。
 let noise
-export function grain(ctx, amount) {
+export function grain(ctx, amount, blend = 'overlay') {
   if (!noise) {
     const tile = document.createElement('canvas')
     tile.width = tile.height = 256
@@ -124,34 +124,60 @@ export function grain(ctx, amount) {
   ctx.save()
   ctx.resetTransform()
   ctx.shadowColor = 'transparent'
-  ctx.globalCompositeOperation = 'overlay'
+  ctx.globalCompositeOperation = blend
   ctx.globalAlpha = amount / 255
   ctx.fillStyle = noise
   ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height)
   ctx.restore()
 }
 
+// 两处回折与中央的圆角交界分别画，亮边沿实际曲线延伸。
 function proScreen(ctx, { screen: colors }) {
-  ctx.fillStyle = colors[4]
+  const [light, glow, mid, base, shade] = colors
+  const fill = ctx.createLinearGradient(0, 0, 1000, 120)
+  fill.addColorStop(0, base)
+  fill.addColorStop(0.54, shade)
+  fill.addColorStop(1, base)
+  ctx.fillStyle = fill
   ctx.fillRect(0, 0, 1000, 2170)
-  for (const [x, y, width, height, radius] of [
-    [-260, -330, 1180, 1430, 275], [-220, 370, 1340, 1280, 430],
-    [354, -140, 870, 1175, 355], [-10, 981, 1160, 1280, 362],
-    [-540, 1430, 1310, 1090, 400], [310, 1640, 1180, 1110, 460]
-  ]) {
-    const g = ctx.createLinearGradient(x + width * 0.2, y, x + width * 0.56, y + height)
-    for (const [t, i] of [[0, 0], [0.034, 1], [0.16, 2], [0.49, 3], [0.72, 4], [1, 2]]) g.addColorStop(t, colors[i])
-    ctx.fillStyle = g
-    ctx.lineWidth = 2
-    ctx.strokeStyle = colors[0]
-    ctx.shadowBlur = 58
-    ctx.shadowColor = colors[1]
-    ctx.beginPath()
-    ctx.roundRect(x, y, width, height, radius)
-    ctx.fill()
-    ctx.stroke()
+  function edge(line, x, y, length) {
+    const path = new Path2D(line)
+    const shine = ctx.createLinearGradient(x - length, y, x + length, y)
+    for (const [stop, color] of [[0, mid], [0.5, light], [1, mid]]) shine.addColorStop(stop, color)
+    ctx.strokeStyle = shine
+    ctx.shadowColor = glow
+    for (const [width, blur, alpha] of [[12, 50, 0.09], [4, 20, 0.23], [1.45, 7, 1]]) {
+      ctx.lineWidth = width
+      ctx.shadowBlur = blur
+      ctx.globalAlpha = alpha
+      ctx.stroke(path)
+    }
+    ctx.globalAlpha = 1
+    ctx.shadowBlur = 0
   }
-  grain(ctx, 9)
+  for (const offset of [0, 1480]) {
+    ctx.save()
+    ctx.translate(0, offset)
+    ellipse(ctx, 376, 338, 690, 212, 0, [[0, glow], [0.18, mid], [1, base + '00']])
+    const far = new Path2D('M380 365 H720 Q1000 365 1000 92 V690 H704 Q380 690 380 365')
+    ctx.fillStyle = fill
+    ctx.fill(far)
+    const fold = new Path2D('M-5 0 H305 Q620 0 620 318 H310 Q0 318 -5 648 Z')
+    ctx.fill(fold)
+    ellipse(ctx, 466, 320, 490, 215, -0.5, [[0, mid], [0.5, base + '52'], [1, base + '00']])
+    edge('M-6 670 Q-6 318 310 318 H620 Q620 365 572 365', 480, 318, 440)
+    edge('M1000 92 Q1000 365 720 365 H380 Q380 318 425 318', 526, 365, 392)
+    edge('M305 0 Q620 0 620 318 M380 365 Q380 690 704 690', 506, 170, 344)
+    ctx.restore()
+  }
+  for (const y of [690, 1085, 1480]) {
+    ellipse(ctx, 495, y, 518, 146, 0, [[0, glow], [0.23, mid], [1, base + '00']])
+  }
+  edge('M-4 1001 Q-4 690 310 690 H837 Q1000 690 1000 527', 374, 690, 525)
+  edge('M-4 1264 Q-4 1085 180 1085 H820 Q1004 1085 1004 1264', 500, 1085, 576)
+  edge('M820 1085 Q1004 1085 1004 906', 920, 1085, 152)
+  edge('M-4 1659 Q-4 1480 180 1480 H820 Q1004 1480 1004 1659', 565, 1480, 552)
+  grain(ctx, 22)
 }
 
 export function opticalGlass(ctx) {
@@ -179,43 +205,58 @@ export function flashGlass(ctx) {
 }
 
 export function proTextures(d) {
+  const logo = texture(128, 128, ctx => {
+    const g = ctx.createLinearGradient(24, 0, 104, 128)
+    g.addColorStop(0, '#fff')
+    g.addColorStop(1, '#d1d1d1')
+    ctx.fillStyle = g
+    ctx.fillRect(0, 0, 128, 128)
+  })
+  // 标志的 ShapeGeometry 纹理坐标是局部毫米值。
+  logo.repeat.set(1 / 18.1, 1 / 18.1)
+  logo.offset.set(0.5, 0.5)
   return {
+    logo,
     wallpaper: themedTexture(1000, 2170, proScreen),
     lens: texture(256, 256, opticalGlass),
     flash: texture(256, 256, flashGlass),
     shell: texture(750, 1530, ctx => {
-      ctx.fillStyle = '#fff'
+      const g = ctx.createLinearGradient(0, 0, 370, 1530)
+      g.addColorStop(0, '#fafafa')
+      g.addColorStop(1, '#e1e1e1')
+      ctx.fillStyle = g
       ctx.fillRect(0, 0, 750, 1530)
       ctx.scale(750 / d.width, 1530 / d.height)
       ctx.shadowColor = '#130e1bc0'
-      ctx.shadowOffsetX = -7
-      ctx.shadowOffsetY = 11
+      ctx.shadowOffsetX = -9
+      ctx.shadowOffsetY = 17
       ctx.shadowBlur = 20
       ctx.beginPath()
       ctx.roundRect(d.inset, d.inset, d.width - 2 * d.inset, d.shelfHeight, 9.64)
       ctx.fill()
+      grain(ctx, 22, 'source-over')
     }),
     frost: texture(740, 1150, ctx => {
       const g = ctx.createLinearGradient(0, 0, 680, 1150)
       g.addColorStop(0, '#fcfcfc')
-      g.addColorStop(1, '#c1c1c1')
+      g.addColorStop(1, '#b3b3b3')
       ctx.fillStyle = g
       ctx.fillRect(0, 0, 740, 1150)
-      grain(ctx, 16)
+      grain(ctx, 18, 'source-over')
     }),
     plate: texture(1024, 600, ctx => {
       const g = ctx.createLinearGradient(0, 0, 740, 600)
       g.addColorStop(0, '#ffffff')
-      g.addColorStop(1, '#d6d6d6')
+      g.addColorStop(1, '#cccccc')
       ctx.fillStyle = g
       ctx.fillRect(0, 0, 1024, 600)
       ctx.scale(1024 / (d.width - d.inset * 2), 600 / d.shelfHeight)
-      const x = d.lensX - d.inset
-      for (const [cx, cy] of [[x, x], [x, x + d.lensSpacing], [x + 18.3, d.shelfHeight / 2]]) {
+      const x = d.lensX - d.inset, y = d.lensY - d.inset
+      for (const [cx, cy] of [[x, y], [x, y + d.lensSpacing], [x + d.lensOffset, d.shelfHeight / 2]]) {
         ellipse(ctx, cx + 0.45, cy + 0.77, 11.7, 11.7, 0,
           [[0, '#17131b'], [0.65, '#211622ed'], [0.8, '#3525374c'], [1, '#16122200']])
       }
-      grain(ctx, 14)
+      grain(ctx, 21, 'source-over')
     })
   }
 }

@@ -184,32 +184,34 @@ function strap(parent, h, ultra, metal) {
 function sensor(parent, t, se, ultra, metal) {
   const back = group(parent,0,0,-t/2)
   back.rotation.y = Math.PI
-  const glass = surface(0x12141c,0.16,0.31,{ envMapIntensity: 0.48 })
-  const dark = surface(0x121419,0.26,0.38)
-  const sapphire = surface(0x182836,0.14,0.36)
-  add(back,ring([[13.35,-0.19],[13.3,0.09],[12.87,0.36],[11.7,0.83],[10.2,1.19],[8,1.48],[5.8,1.57],[0,1.57]]),glass,0,0,0)
-  for (const [radius,z] of [[12.95,0.35],[9.3,1.35],[5.85,1.59]]) {
+  const glass = surface(0x1e202a,0.17,0.38,{ envMapIntensity: 0.54 })
+  const dark = surface(0x101119,0.27,0.29)
+  const sapphire = surface(0x21465d,0.11,0.46)
+  const dome = [[13.35,-0.19],[13.3,0.09],[12.87,0.36],[11.7,0.83],[10.2,1.19],[8,1.48],[5.8,1.57],[0,1.57]]
+  add(back,ring(dome),glass,0,0,0)
+  for (const [radius,z] of [[12.95,0.35],[9.3,1.33],[5.85,1.58]]) {
     add(back,new THREE.TorusGeometry(radius,0.075,8,100),metal,0,0,z)
   }
   for (let i = 0; i < 4; i++) {
     const quadrant = group(back)
     quadrant.rotation.z = i*Math.PI/2
     add(quadrant,disc(1.55,0.07),dark,0,3.52,1.57)
-    add(quadrant,disc(1.1,0.06),sapphire,0,3.52,1.61)
-    add(quadrant,disc(0.69,0.07),surface(0x185648,0.13,0.2),2.17,2.17,1.58)
-    if (!se) add(quadrant,new THREE.RingGeometry(6.1,8.78,32,1,0.044,1.48),dark,0,0,1.48)
+    add(quadrant,ring([[1.12,0],[1.04,0.044],[0.74,0.088],[0,0.105]]),sapphire,0,3.52,1.605)
+    add(quadrant,disc(0.69,0.07),surface(0x257561,0.13,0.2),2.17,2.17,1.58)
   }
   if (se) {
-    for (const r of [6.6,7.2,7.9,8.6,9.8,10.4,11]) {
-      add(back,new THREE.TorusGeometry(r,0.054,8,96),dark,0,0,1.53-(r-7)*0.119)
+    for (const [r,z] of [[6.6,1.54],[7.2,1.52],[7.9,1.49],[8.6,1.41],[9.8,1.25],[10.4,1.15],[11,1.01]]) {
+      add(back,new THREE.TorusGeometry(r,0.054,8,96),dark,0,0,z)
     }
     add(back,disc(2.13,0.08),sapphire,0,0,1.61)
   } else {
-    const ticks = new THREE.InstancedMesh(new THREE.BoxGeometry(0.081,4.61,0.052),metal,36)
+    // 径向刻线贴合后盖弧面，侧看时也不会悬空。
+    const grooves = dome.slice(2,7).map(([r,z]) => new THREE.Vector2(r,z+0.018))
+    const strip = new THREE.LatheGeometry(grooves,1,0,0.011).rotateX(Math.PI/2)
+    const ticks = new THREE.InstancedMesh(strip,metal,36)
     for (let i = 0; i < ticks.count; i++) {
       const a = 2*Math.PI*i/ticks.count
-      ticks.setMatrixAt(i,new THREE.Matrix4().makeRotationZ(a).setPosition(-10.25*Math.sin(a),10.25*Math.cos(a),1.128)
-        .multiply(new THREE.Matrix4().makeRotationX(-0.219)))
+      ticks.setMatrixAt(i,new THREE.Matrix4().makeRotationZ(a))
     }
     back.add(ticks)
   }
@@ -277,7 +279,7 @@ export function createWatch(d, withTextures = false, bare = false) {
   } else {
     add(left,slab(1.12,9.5,0.16,0.55,0.06),seal,0,1,0)
   }
-  const wheel = crown(right,metal,ultra ? 4.97 : 3.7,ultra ? 2.47 : 2.52,ultra)
+  const wheel = crown(right,metal,ultra ? 4.97 : 3.7,ultra ? 2.47 : 2.52,ultra ? 'ultra' : 'watch')
   wheel.position.set(0,cy,ultra ? 2.18 : -0.01)
   const base = ultra ? 1.8 : 0
   add(right,disc(0.54,0.14),seal,0,0.62,base)

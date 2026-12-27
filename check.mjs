@@ -71,7 +71,17 @@ for (const [i, spec] of phones.entries()) {
   near(lenses[0].distanceTo(lenses[1]), spec.lensSpacing)
   assert.ok(lenses[1].distanceTo(lenses[2]) > 2 * spec.lensRadius)
   near(-box('主摄').min.z - body.z / 2, spec.shelfRise + spec.lensRise)
+  const platform = box('相机平台')
+  near(-platform.min.z - body.z / 2, spec.shelfRise)
+  const blades = model.getObjectByName('主摄').getObjectByName('光圈叶片')
+  assert.equal(blades?.count, 6)
+  const opening = model.getObjectByName('主摄').localToWorld(new Vector3(0, 0, 1))
+  const light = new Raycaster(opening, new Vector3(0, 0, 1))
+  assert.equal(light.intersectObject(blades).length, 0)
+  light.ray.origin.x += 2.2
+  assert.ok(light.intersectObject(blades).length)
   assert.equal(model.getObjectByName('底部孔沿').count, 10)
+  assert.equal(model.getObjectByName('USB-C 触点').count, 24)
   for (const sign of [-1, 1]) for (let j = 0; j < 5; j++) {
     const ray = new Raycaster(new Vector3(sign * (11.5 + j * 2.24), -body.y, 0), new Vector3(0, 1, 0))
     assert.ok(ray.intersectObject(model)[0].point.y + body.y / 2 > 1)
@@ -85,6 +95,7 @@ for (const [i, spec] of books.entries()) {
   assert.equal(book.getObjectsByProperty('name', 'usb').length, 3)
   const caps = book.getObjectsByProperty('name', '键帽')
   assert.equal(caps.reduce((n, batch) => n + batch.count, 0), 78)
+  assert.equal(book.getObjectByName('定位凸条').count, 2)
   for (const sign of [-1, 1]) {
     const from = new Vector3(sign * spec.width, i ? 8.1 : 7.67, (i ? 50.9 : 45.9) - spec.depth / 2)
     const hit = new Raycaster(from, new Vector3(-sign, 0, 0)).intersectObject(book)[0]
@@ -101,6 +112,10 @@ for (const [i, spec] of tablets.entries()) {
   for (const name of ['中框', '显示屏']) body.expandByObject(model.getObjectByName(name), true)
   checkSize(spec.name, body.getSize(new Vector3()).toArray(),
     [[179.5,248.6,7], [132.6,195.3,5.4], [178.5,247.6,6.1], [215.5,281.6,5.1]][i])
+  const camera = model.getObjectByName('后摄').getWorldPosition(new Vector3())
+  const inset = [15.05,14.55,12.6,14.05][i]
+  near(spec.width / 2 - camera.x, inset)
+  near(spec.height / 2 - camera.y, inset)
   const ray = new Raycaster(new Vector3(0, -spec.height, 0.88), new Vector3(0, 1, 0))
   assert.ok(ray.intersectObject(model)[0].point.y + spec.height / 2 > 1)
   ray.ray.origin.set(spec.width * 0.15, -spec.height, -0.135)
@@ -173,6 +188,7 @@ for (const [id, sizes] of Object.entries(watchCases)) {
   const model = createProduct(products.find(d => d.id === id))
   assert.equal(finishes[id].length, sizes.length === 2 ? 8 : 2)
   assert.ok(model.getObjectByName('数码表冠'))
+  assert.ok(model.getObjectByName('旋钮滚花'))
   assert.equal(Boolean(model.getObjectByName('操作按钮')),id === 'ultra4')
   if (id === 'ultra4') assert.equal(model.getObjectByName('表带开孔')?.count, 52)
   for (const color of finishes[id]) {
@@ -197,6 +213,11 @@ for (const d of products.filter(d => d.bud)) {
     .intersectObject(closed)[0].point.y+d.height/2
   assert.ok(depth(0) > 0.25)
   assert.equal(depth(6.96) > 1,d.id !== 'pods5usb')
+  for (const offset of [-0.45,0.45]) {
+    const finger = new Raycaster(new Vector3(0,d.height*0.185+offset,30),new Vector3(0,0,-1))
+    const z = finger.intersectObject(closed)[0].point.z
+    assert.ok(z < d.depth/2-0.5 && z > d.depth/2-1.2)
+  }
   const open = createProduct(d)
   open.updateMatrixWorld()
   const left = open.getObjectByName('左耳机'), right = open.getObjectByName('右耳机')

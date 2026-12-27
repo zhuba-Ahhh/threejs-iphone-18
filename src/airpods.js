@@ -62,10 +62,12 @@ function earpiece(d, plastic, withTextures) {
     const right = new THREE.Vector3().crossVectors(new THREE.Vector3(0,1,0),n).normalize().applyAxisAngle(n,angle)
     const up = new THREE.Vector3().crossVectors(n,right)
     const p = new THREE.Vector3()
-    const geometry = sweep(32,24,(u,v) => {
-      const a = (2*v-1)*Math.PI/2
-      const x = (u-0.5)*w*Math.cos(a)**0.51
-      const y = (h-w)*a/Math.PI + w*0.5*Math.sin(a)
+    const geometry = sweep(24,32,(u,v) => {
+      const t = (v-0.5)*4
+      const edge = THREE.MathUtils.clamp(t,-1,1)
+      const a = (t-edge)*Math.PI/2
+      const x = (u-0.5)*w*Math.cos(a)
+      const y = ((h-w)*edge + w*Math.sin(a))/2
       let low = 0, high = 13
       for (let k = 0; k < 14; k++) {
         const r = (low+high)/2
@@ -99,7 +101,7 @@ function earpiece(d, plastic, withTextures) {
     add(tip,disc(2.88,0.17),mesh,0,0,4.81)
   } else {
     vent([0,1,-0.18],2.03,7.24,Math.PI/2,mesh)
-    vent([0,-0.44,1],5.86,10.06,0,surface(0xa9aaad,0.45))
+    vent([0,-0.44,1],5.54,9.78,0,surface(0x8e8f91,0.35,0.43))
     vent([0,-0.44,1],5.21,9.43,0,mesh,0.087)
   }
   const base = group(bud,0,bottom,stem)
@@ -125,19 +127,30 @@ function caseHalf(parent,d,lid,plastic,lining) {
   const rz = depth/2-2.64
   const shell = group(parent)
   if (lid) shell.scale.y = -1
-  const curve = sweep(4*41,28,(u,v) => {
-    const row = 28*v
+  // 前沿增加采样点，盒盖和盒身共用内凹的开盖槽截面。
+  const cornerSteps = 33, front = 3*cornerSteps-1
+  const extra = 40, columns = 4*cornerSteps+extra
+  const outline = []
+  const curve = sweep(columns,30,(u,v) => {
+    const row = Math.round(30*v)
     const a = Math.min(1,row/24)*Math.PI/2
     const shrink = 1-Math.sin(a)
-    const seam = Math.max(0,(row-25)/3)
-    const y = row <= 24 ? -length+(lid ? 13.12 : rx)*(1-Math.cos(a)) : [-0.97,-0.42,-0.18,-0.085][Math.round(row)-25]
-    const b = Math.round(u*164)%164
-    const corner = Math.floor(b/41)
-    const theta = (corner + (b%41)/40)*Math.PI/2
+    const seam = Math.max(0,(row-27)/3)
+    const y = row <= 24 ? -length+(lid ? 13.12 : rx)*(1-Math.cos(a)) : [-1.27,-1.04,-0.75,-0.43,-0.18,-0.085][row-25]
+    const i = Math.round(u*columns)
+    const b = (i - THREE.MathUtils.clamp(i-front,0,extra)) % (4*cornerSteps)
+    const corner = Math.floor(b/cornerSteps)
+    const theta = (corner + (b%cornerSteps)/(cornerSteps-1))*Math.PI/2
     const c = Math.cos(theta), s = Math.sin(theta)
     const r = edge-(edge-0.48)*shrink-0.16*seam**2
-    const x = (w/2-edge-(rx-edge+0.48)*shrink)*(corner === 0 || corner === 3 ? 1 : -1) + r*c
-    const z = -(depth/2-edge-(rz-edge+0.48)*shrink)*(corner < 2 ? 1 : -1)-r*s
+    const side = w/2-edge-(rx-edge+0.48)*shrink
+    const x = b === front ? side*(2*(i-front)/(extra+1)-1) : (corner === 0 || corner === 3 ? side : -side) + r*c
+    let z = -(depth/2-edge-(rz-edge+0.48)*shrink)*(corner < 2 ? 1 : -1)-r*s
+    if (b === front && row >= 24) {
+      const distance = Math.hypot(Math.max(0,Math.abs(x)-w*0.196),y)
+      z -= 0.89*(1-THREE.MathUtils.smoothstep(distance,0.17,1.42))
+    }
+    if (row === 30 && i < columns) outline.push(new THREE.Vector2(x,-z))
     // 给齐平的指示灯和挂绳孔留出凹位，合盖外廓仍由塑料壳决定。
     const recess = !lid && row >= 24 && row <= 25 ? 1 : 0
     return [x-(pro && x > w/2-1 ? 0.19*recess : 0),y,z-(z > depth/2-1 ? 0.067*recess : 0)]
@@ -152,7 +165,7 @@ function caseHalf(parent,d,lid,plastic,lining) {
     if (d.speaker) for (const x of [-7.36,6.96,9.2,11.44]) holes.push(['speaker',x])
     panel(base,w-2*rx,depth-2*rz,plastic,holes,0.48)
   }
-  const deck = rectangle(0,0,w-0.32,depth-0.32,edge-0.16)
+  const deck = new THREE.Shape(outline)
   const a = pro ? 13.27 : 10.8
   const pocket = sweep(96,32,(u,v) => {
     const angle = u*2*Math.PI, b = v*Math.PI/2
@@ -193,7 +206,6 @@ export function createAirPods(d,withTextures = false,closed = false) {
     const pivot = add(body,disc(0.95,hingeWidth/3-0.12),aluminum,hingeWidth*i/3,0.28,-depth/2+1.02)
     pivot.rotation.y = Math.PI/2
   }
-  add(body,slab(hingeWidth*0.78,1.69,0.68,0.83,0.31),surface(0xd4d6dc,0.3),0,-0.76,depth/2-0.34)
   add(body,disc(0.68,0.084),surface(0x57c78f,0.53,0,{ emissive: 0x299354 }),0,-5.12,depth/2-0.042)
   if (pro) {
     const loop = group(body,w/2-0.39,-7.21,0)

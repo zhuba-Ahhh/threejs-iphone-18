@@ -11,11 +11,13 @@ export function slab(width, height, depth, radius, bevel, openEdges = [], lowerB
   const power = (n, p) => Math.sign(n) * Math.abs(n) ** p
 
   for (const side of [-1, 1]) {
-    const b = side < 0 ? lowerBevel : bevel
+    // 负的底部圆角向外展开，让凸台平滑接入机身。
+    const fillet = side < 0 ? lowerBevel : bevel
+    const b = Math.abs(fillet)
     const rows = Math.min(6, Math.max(2, Math.ceil(5 * Math.sqrt(b))))
     for (let row = 0; row <= rows; row++) {
       const angle = (row / rows - (side < 0 ? 1 : 0)) * arc
-      const r = radius - b * (1 - Math.cos(angle))
+      const r = radius - fillet * (1 - Math.cos(angle))
       const z = side * (depth / 2 - b) + b * Math.sin(angle)
       const start = vertices.length / 3
       for (let i = 0; i < count; i++) {
@@ -27,7 +29,7 @@ export function slab(width, height, depth, radius, bevel, openEdges = [], lowerB
         const nx = power(c, 2 - curve), ny = power(s, 2 - curve)
         const scale = Math.cos(angle) / Math.hypot(nx, ny)
         vertices.push(x, y, z)
-        normals.push(nx * scale, ny * scale, Math.sin(angle))
+        normals.push(nx * scale, ny * scale, fillet < 0 ? -Math.sin(angle) : Math.sin(angle))
         uv.push(x / width + 0.5, y / height + 0.5)
 
         if (!start || (side === 1 && row === 0 && i % (steps + 1) === steps && openEdges.includes(corner))) continue

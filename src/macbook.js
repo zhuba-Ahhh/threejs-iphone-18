@@ -19,16 +19,26 @@ const rows = [
   ['⇧', ...'ZXCVBNM,./', '⇧'],
   ['fn', 'control', 'option', 'command', '', 'command', 'option', '◀', '▼', '▶']
 ]
-const symbols = ['☼', '☀', '▤', '⌕', '♩', '◔', '◀◀', '▸Ⅱ', '▶▶', '◁', '◁)', '◁))']
+const symbols = ['☼', '☼', '', '', '', '☾', '◁◁', '▷Ⅱ', '▷▷', '◁', '◁)', '◁))']
+const punctuation = { '[': '「 {', ']': '」 }', '∖': '|', ';': ':', '’': '”', ',': '《 <', '.': '》 >', '/': '?' }
 const units = [[1.5,1.5], [1,2], [1.5,1.5], [1.75,2.25], [2.25,2.75], [1,1,1,1.25,5.5,1.25,1,1,1,1]]
 
 function keyboard(deck, first, maps) {
-  const well = surface(0x05060a, 0.65, 0, { envMapIntensity: 0.22 })
-  const graphite = surface(0x17171b, 0.71, 0.18, { envMapIntensity: 0.12 })
+  const well = surface(0x030305, 0.72, 0, { envMapIntensity: 0.04 })
+  const capMap = maps ? texture(128, 128, ctx => {
+    const light = ctx.createRadialGradient(64, 86, 16, 64, 70, 85)
+    light.addColorStop(0, '#fff')
+    light.addColorStop(0.73, '#b7b7b7')
+    light.addColorStop(1, '#888')
+    ctx.fillStyle = light
+    ctx.fillRect(0, 0, 128, 128)
+  }) : null
+  const graphite = surface(0x232328, 0.51, 0.21, { envMapIntensity: 0.16, map: capMap })
   const kb = group(deck, 0, first - 47.5, 0.008)
   kb.scale.z = 0.5
   add(kb, slab(280, 114.5, 0.28, 4.05, 0.13), well, 0, 0, 0.015)
   const shapes = new Map()
+  const guides = []
   const pitch = 18.5
   for (const [row, keys] of rows.entries()) {
     let left = -15 * pitch / 2
@@ -42,6 +52,7 @@ function keyboard(deck, first, maps) {
       if (!shapes.has(key)) shapes.set(key, { geometry: slab(w, h, 0.81, 1.87, 0.385), caps: [] })
       const cap = (dy, text) => shapes.get(key).caps.push({ x, y: y + dy, z: 0.511, text, row, col })
       cap(h < 10 ? -4.62 : 0, label)
+      if (label === 'F' || label === 'J') guides.push({ x, y: y - 5.3, z: 0.98 })
       if (row === 5 && col === 8) cap(4.62, '▲')
       if (row === 0 && col === 13) {
         add(kb, disc(5.91, 0.12), surface(0x55545b, 0.24, 0.78), x, y, 0.93)
@@ -53,6 +64,7 @@ function keyboard(deck, first, maps) {
   for (const { geometry, caps } of shapes.values()) {
     instances(kb, geometry, graphite, caps).name = '键帽'
   }
+  instances(kb, slab(3.53, 0.59, 0.24, 0.28, 0.1), graphite, guides).name = '定位凸条'
   if (!maps) return
   const legends = texture(2240, 920, ctx => {
     ctx.scale(8, 8)
@@ -64,17 +76,37 @@ function keyboard(deck, first, maps) {
       ctx.font = size + 'px -apple-system, Arial, sans-serif'
       ctx.fillText(text, x, -y)
     }
+    ctx.lineWidth = 0.32
+    ctx.lineCap = ctx.lineJoin = 'round'
+    ctx.strokeStyle = ctx.fillStyle
+    const glyph = (x, y, d) => {
+      ctx.save()
+      ctx.translate(x, -y)
+      ctx.stroke(new Path2D(d))
+      ctx.restore()
+    }
     for (const { caps } of shapes.values()) for (const { x, y, text, row, col } of caps) {
       if (row === 0 && col > 0 && col < 13) {
-        label(symbols[col - 1], x, y + 2.4, 4)
+        if (col === 3) glyph(x, y + 2, 'M-2 -1.4h2.5v1.1H-2Z M-2 0.3h2.5v1.1H-2Z M1 -1.4h1V1.4H1Z')
+        else if (col === 4) glyph(x, y + 2, 'M1 0A1.23 1.23 0 1 1 0.99 -0.1 M0.6 0.8l1.2 1.2')
+        else if (col === 5) glyph(x, y + 2, 'M-0.58 -1.3a0.58 0.58 0 0 1 1.16 0V0a0.58 0.58 0 0 1 -1.16 0Z M-1.2 0a1.2 1.2 0 0 0 2.4 0 M0 1.2v0.65 M-0.54 1.85h1.08')
+        else label(symbols[col - 1], x, y + 2.4, col === 2 ? 5.3 : 4)
         label(text, x, y - 4.9, 2.55)
       } else if (row === 1 && col < 13) {
-        label('~!@#$%^&*()_+'[col], x, y + 3.4, 3.1)
-        label(text, x, y - 3.1, 3.48)
+        label('~!@#$%^&*()_+'[col], x, y + 3.4, 3.8)
+        label(text, x, y - 3.1, 4.7)
+      } else if (punctuation[text]) {
+        label(punctuation[text], x, y + 3.4, 4)
+        label(text, x, y - 3.1, 4.65)
+      } else if (row < 5 && (col === 0 || col === rows[row].length - 1)) {
+        const side = col ? 1 : -1
+        const tx = x + side * (pitch * units[row][col ? 1 : 0] / 2 - 6.7)
+        if (row === 3 && !col) label('●', tx - 2.8, y + 4.2, 1.7)
+        label(text, tx, y - 3.95, text.length > 1 ? 3.5 : 4.6)
       } else if (row === 5 && col < 7) {
-        label(['◎', '⌃', '⌥', '⌘', '', '⌘', '⌥'][col], x, y + 3, 4.15)
-        label(text, x, y - 4.24, 2.8)
-      } else label(text, x, y, text.length > 1 || row === 5 ? 3.35 : 4.65)
+        label(['◎', '⌃', '⌥', '⌘', '', '⌘', '⌥'][col], x + (col < 4 ? -4 : 4), y + (col ? 3.3 : -3.4), 4.6)
+        label(text, x + (col ? 0 : 4), y - 4, 3.13)
+      } else label(text, x, y, row === 5 ? 2.64 : 5.25)
     }
   })
   add(kb, new THREE.PlaneGeometry(280, 115), new THREE.MeshBasicMaterial({
