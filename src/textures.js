@@ -26,7 +26,7 @@ export function ellipse(ctx, x, y, rx, ry, angle, stops, offset = 0) {
 
 export function themedTexture(width, height, draw) {
   const map = texture(width, height)
-  const ctx = map.image.getContext('2d', { willReadFrequently: draw === wallpaper || draw === proScreen })
+  const ctx = map.image.getContext('2d')
   map.repaint = color => {
     ctx.save()
     ctx.clearRect(0, 0, width, height)
@@ -103,16 +103,32 @@ export function createTextures() {
   }
 }
 
+// 复用小块颗粒纹理，避免每次换色都从画布读回数百万个像素。
+let noise
 export function grain(ctx, amount) {
-  const { width, height } = ctx.canvas
-  const pixels = ctx.getImageData(0, 0, width, height)
-  let seed = 42
-  for (let i = 0; i < pixels.data.length; i += 4) {
-    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
-    const delta = (seed / 4294967296 - 0.5) * amount
-    for (let j = i; j < i + 3; j++) pixels.data[j] += delta
+  if (!noise) {
+    const tile = document.createElement('canvas')
+    tile.width = tile.height = 256
+    const surface = tile.getContext('2d')
+    const pixels = surface.createImageData(256, 256)
+    const data = pixels.data
+    let seed = 42
+    for (let i = 0; i < data.length; i += 4) {
+      seed = Math.imul(seed, 1664525) + 1013904223
+      data[i] = data[i + 1] = data[i + 2] = seed >>> 24
+      data[i + 3] = 255
+    }
+    surface.putImageData(pixels, 0, 0)
+    noise = ctx.createPattern(tile, 'repeat')
   }
-  ctx.putImageData(pixels, 0, 0)
+  ctx.save()
+  ctx.resetTransform()
+  ctx.shadowColor = 'transparent'
+  ctx.globalCompositeOperation = 'overlay'
+  ctx.globalAlpha = amount / 255
+  ctx.fillStyle = noise
+  ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height)
+  ctx.restore()
 }
 
 function proScreen(ctx, { screen: colors }) {

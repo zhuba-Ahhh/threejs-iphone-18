@@ -16,12 +16,12 @@
 
 切回看过的机型时，会恢复该机型的配色、角度、缩放、平移、开合盖和表带状态。刷新或重新打开页面后恢复默认设置。面板里的[缩略图](./src/thumbnails.js)跟随配色和开合、拆带状态更新，选定机型后才创建三维模型。
 
-[快捷切换](./preview/quick-mobile.png) · [同尺度对照](./preview/quick-pair.png) · [换色后的菜单](./preview/quick-menu.png) · [手机竖屏](./preview/picker-mobile.png) · [手机横屏](./preview/picker-landscape.png) · [桌面切换面板](./preview/picker-desktop.png)
+[竖屏预览](./preview/quick-mobile.png) · [横屏预览](./preview/quick-landscape.png) · [同尺度对照](./preview/quick-pair.png) · [换色后的菜单](./preview/quick-menu.png) · [竖屏菜单](./preview/picker-mobile.png) · [横屏菜单](./preview/picker-landscape.png) · [桌面菜单](./preview/picker-desktop.png)
 
 [Apple Watch 与 AirPods](./preview/wearables.png) · [配色一览](./preview/colors.png) · [双机对照](./preview/pro-comparison.png) · [手机窄屏](./preview/colors-mobile.png) · [Mac 与 iPad 合集](./preview/collection.png)
 
 - 点色样切换外观，或用 Tab 聚焦后按左右键。换色会保留视角和开合状态。
-- 拖动或单指旋转，滚轮或双指缩放。放大后可右键拖动或双指平移。也可聚焦画布后用方向键、加减键。
+- 拖动或单指旋转，滚轮或双指缩放。放大后可右键拖动或双指平移。轻点模型会保留当前视角。手机横屏时，左侧换色，右侧切换视角。也可聚焦画布后用方向键、加减键。
 - 「概览」和「重置视角」恢复取景。「正面」「背面」「侧面」停稳后为正交视图。「镜头」「键盘」或「接口」可直达细节。两款 MacBook Pro 展开看键盘，合盖看侧面接口。
 - 两款 Pro 在同尺度对照中底边对齐，背面左侧是 Pro。两组色样可独立切换，与单机视图共享选择。其他单款预览与合集各自适应画面大小。
 
@@ -96,6 +96,8 @@ const model = createProduct(device, true)
 model.setFinish('银色')
 scene.add(model)
 ```
+
+**移动端与性能** 画布按需绘制，同一帧内只渲染最后一次操作。为控制高分屏开销，画布最高按 2 倍像素密度绘制，总像素不超过 400 万。Chrome 模拟了 12 种窗口和安全区组合，在 8 个机型入口分别检查概览与特写，未发现控件相互重叠或超出安全区。
 
 **切换检查** 离线 Chrome 在 440 × 956 和 568 × 320 下模拟触控，在 1280 × 850 和 320 × 568 下用鼠标，逐一选择 22 项并检查勾选状态、特写与复位。横竖屏共测试 88 次同位置前后切换，检查 13 种窗口尺寸的面板布局，逐一加载并核对 113 种缩略图。另测了键盘切换、切回后的视角和开合状态、模拟双指缩放与刷新复位。页面只请求本地 HTML，无控制台警告或错误。
 

@@ -12,7 +12,8 @@ async function bundle() {
     plugins: [{
       name: 'three',
       resolveId(id) {
-        if (id.startsWith('three')) return fileURLToPath(import.meta.resolve(id))
+        if (id === 'three') return fileURLToPath(new URL('three.module.min.js', import.meta.resolve(id)))
+        if (id.startsWith('three/')) return fileURLToPath(import.meta.resolve(id))
       }
     }]
   })

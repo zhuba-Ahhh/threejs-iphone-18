@@ -51,9 +51,17 @@ controls.zoomToCursor = true
 controls.rotateSpeed = 0.87
 controls.zoomSpeed = 1.15
 
+// 同一帧内的触摸、滚轮和相机更新只绘制最后一个位置。
+let pending
+function requestRender() {
+  pending ??= requestAnimationFrame(render)
+}
+
 // 阴影跟随机身下沿的投影，水平观察顶部或底部时淡出。
 const foot = new THREE.Vector3()
 function render() {
+  pending = null
+  if (!camera.view) return
   const aligned = ((selected > 0 && selected < 4) || (compare && selected === 0)) && !animation
   if (aligned) {
     // 正交视图只渲染 ortho，滚轮仍用透视相机计算指针方向。
@@ -64,7 +72,7 @@ function render() {
   const active = aligned ? ortho : camera
   renderer.render(scene, active)
   document.body.classList.toggle('close-up', controls.getDistance() < distance * 0.9)
-  const { clientWidth: w, clientHeight: h } = canvas
+  const { width: w, height: h } = camera.view
   const pixelsPerMm = h * camera.projectionMatrix.elements[5] / (2 * controls.getDistance())
   const extent = size.x * (computer ? 0.13 : 0.33)
   let lowest = 0, center = 0
@@ -84,19 +92,23 @@ function render() {
 
 function resize() {
   const { width, height, left, top } = canvas.parentElement.getBoundingClientRect()
-  renderer.setPixelRatio(Math.min(Math.max(window.devicePixelRatio, 1.5), 2.5))
-  renderer.setSize(canvas.clientWidth, canvas.clientHeight, false)
+  const w = canvas.clientWidth, h = canvas.clientHeight
+  if (!w || !h || width <= 0 || height <= 0) return
+  const ratio = Math.min(Math.max(window.devicePixelRatio, 1.5), 2, Math.sqrt(4000000 / (w * h)))
+  if (w !== camera.view?.width || h !== camera.view?.height || ratio !== renderer.getPixelRatio()) {
+    renderer.setDrawingBufferSize(w, h, ratio)
+  }
   frame = Math.max(frameHeight, frameWidth * height / width)
   camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(frame / (2 * distance)))
   // 默认取景避开工具栏，放大后仍可绘制到窗口边缘。
-  camera.setViewOffset(width, height, -left, -top, canvas.clientWidth, canvas.clientHeight)
+  camera.setViewOffset(width, height, -left, -top, w, h)
   ortho.top = frame / 2
   ortho.bottom = -frame / 2
   ortho.right = frame * width / height / 2
   ortho.left = -ortho.right
-  ortho.setViewOffset(width, height, -left, -top, canvas.clientWidth, canvas.clientHeight)
+  ortho.setViewOffset(width, height, -left, -top, w, h)
   if (selected === 4) showView(4, true)
-  else render()
+  else requestRender()
 }
 
 let animation
@@ -145,25 +157,29 @@ function showView(index, immediate = false) {
       THREE.MathUtils.lerp(from.phi, Math.PI / 2 + tilt, t),
       from.theta + turn * t).add(controls.target)
     model.rotation.z = THREE.MathUtils.lerp(fromRoll, roll, t)
+    animation = t < 1 ? requestAnimationFrame(move) : null
     controls.update()
-    if (t < 1) animation = requestAnimationFrame(move)
-    else {
-      animation = null
-      render()
-    }
+    requestRender()
   }
   if (reduced) move(start)
   else animation = requestAnimationFrame(move)
 }
 
 function manualView() {
+  if (selected === -1) return
   cancelAnimationFrame(animation)
   animation = null
   select(-1)
 }
 
-controls.addEventListener('change', render)
-controls.addEventListener('start', manualView)
+// 轻点画布也会触发 start，等视角实际变化再退出正交或特写。
+let interacting = false
+controls.addEventListener('start', () => { interacting = true })
+controls.addEventListener('end', () => { interacting = false })
+controls.addEventListener('change', () => {
+  if (interacting) manualView()
+  requestRender()
+})
 canvas.addEventListener('keydown', event => {
   if (event.metaKey || event.ctrlKey || event.altKey) return
   const s = new THREE.Spherical().setFromVector3(camera.position.clone().sub(controls.target))
@@ -207,7 +223,7 @@ function addPalette(device, id, prefix = '') {
       preferences.set(id, color.name)
       if (device.detail) document.querySelector('#detail').textContent = device.detail
       legend.textContent = prefix + color.name
-      render()
+      requestRender()
     })
     field.append(radio)
   }
