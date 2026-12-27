@@ -2469,7 +2469,8 @@ THE SOFTWARE.
 	// 逐圈连接横截面，让平面和倒角共用一条光滑的边。开口索引依次为上、左、下、右、背面。
 	function slab(width, height, depth, radius, bevel, openEdges = [], lowerBevel = bevel) {
 	  const vertices = [], normals = [], uv = [], indices = [];
-	  const steps = 20;
+	  // 弧线半径越小，同样的轮廓误差需要的分段越少。
+	  const steps = Math.min(20, Math.max(6, Math.ceil(6 * Math.sqrt(radius))));
 	  const count = 4 * (steps + 1);
 	  const arc = Math.PI / 2;
 	  const curve = Math.min(width, height) > 2 * radius ? 0.82 : 1;
@@ -2477,8 +2478,9 @@ THE SOFTWARE.
 
 	  for (const side of [-1, 1]) {
 	    const b = side < 0 ? lowerBevel : bevel;
-	    for (let row = 0; row <= 6; row++) {
-	      const angle = (row / 6 - (side < 0 ? 1 : 0)) * arc;
+	    const rows = Math.min(6, Math.max(2, Math.ceil(5 * Math.sqrt(b))));
+	    for (let row = 0; row <= rows; row++) {
+	      const angle = (row / rows - (side < 0 ? 1 : 0)) * arc;
 	      const r = radius - b * (1 - Math.cos(angle));
 	      const z = side * (depth / 2 - b) + b * Math.sin(angle);
 	      const start = vertices.length / 3;
@@ -2520,13 +2522,22 @@ THE SOFTWARE.
 	  return mesh
 	}
 
-	function disc(radius, depth) {
-	  return new uh(radius, radius, depth, 80).rotateX(Math.PI / 2)
+	function instances(parent, geometry, material, positions) {
+	  const mesh = new eo(geometry, material, positions.length);
+	  const matrix = new ar$1();
+	  positions.forEach(({ x, y, z }, i) => mesh.setMatrixAt(i, matrix.makeTranslation(x, y, z)));
+	  parent.add(mesh);
+	  return mesh
 	}
 
-	function ring(profile) {
+	function disc(radius, depth) {
+	  const segments = radius < 1.5 ? 32 : radius < 3 ? 48 : 80;
+	  return new uh(radius, radius, depth, segments).rotateX(Math.PI / 2)
+	}
+
+	function ring(profile, segments = 96) {
 	  const points = profile.map(([r, z]) => new $s(r, z));
-	  return new Ml(points, 96).rotateX(Math.PI / 2)
+	  return new Ml(points, segments).rotateX(Math.PI / 2)
 	}
 
 	const surface = (color, roughness, metalness = 0, extra = {}) =>
@@ -2872,17 +2883,20 @@ THE SOFTWARE.
 	    .absarc((w - h) / 2, 0, h / 2, -Math.PI / 2, Math.PI / 2)
 	    .absarc((h - w) / 2, 0, h / 2, Math.PI / 2, Math.PI * 1.5);
 	  plate.holes.push(capsule(w, h));
+	  const holes = [];
 	  for (const sign of [-1, 1]) {
 	    for (let i = 0; i < (sign < 0 ? d.leftHoles ?? 3 : 5); i++) {
 	      const x = sign * (11.5 + 2.24 * i);
 	      plate.holes.push(new Dh().absarc(x, 0, holeRadius, 0, 2 * Math.PI));
-	      add(base, ring([[holeRadius + 0.11, 0.006], [holeRadius, 0.012], [holeRadius, -0.16]]), edge, x, 0, 0);
+	      holes.push({ x, y: 0, z: 0 });
 	    }
 	    const x = sign * 6.86;
 	    add(base, disc(0.8, 0.05), dark, x, 0, -9e-3);
 	    add(base, disc(0.68, 0.06), metal, x, 0, 0.003);
 	    add(base, new ch(0.29, 5), dark, x, 0, 0.04);
 	  }
+	  const lip = ring([[holeRadius + 0.11, 0.006], [holeRadius, 0.012], [holeRadius, -0.16]], 48);
+	  instances(base, lip, edge, holes).name = '底部孔沿';
 	  const cut = new bl(plate, { depth: 1.3, bevelEnabled: false });
 	  add(base, cut, [metal, dark], 0, 0, -1.3).name = '底部开孔';
 	  add(base, new _l(width, height), dark, 0, 0, -1.31);
@@ -3526,7 +3540,6 @@ THE SOFTWARE.
 	  kb.scale.z = 0.5;
 	  add(kb, slab(280, 114.5, 0.28, 4.05, 0.13), well, 0, 0, 0.015);
 	  const shapes = new Map();
-	  const caps = [];
 	  const pitch = 18.5;
 	  for (const [row, keys] of rows.entries()) {
 	    let left = -15 * pitch / 2;
@@ -3537,11 +3550,8 @@ THE SOFTWARE.
 	      const w = u * pitch - 1.78;
 	      const h = row === 5 && col >= 7 ? 7.95 : 17.2;
 	      const key = w + '/' + h;
-	      if (!shapes.has(key)) shapes.set(key, slab(w, h, 0.81, 1.87, 0.385));
-	      const cap = (dy, text) => {
-	        add(kb, shapes.get(key), graphite, x, y + dy, 0.511);
-	        caps.push({ x, y: y + dy, text, row, col });
-	      };
+	      if (!shapes.has(key)) shapes.set(key, { geometry: slab(w, h, 0.81, 1.87, 0.385), caps: [] });
+	      const cap = (dy, text) => shapes.get(key).caps.push({ x, y: y + dy, z: 0.511, text, row, col });
 	      cap(h < 10 ? -4.62 : 0, label);
 	      if (row === 5 && col === 8) cap(4.62, '▲');
 	      if (row === 0 && col === 13) {
@@ -3550,6 +3560,9 @@ THE SOFTWARE.
 	      }
 	      left += u * pitch;
 	    }
+	  }
+	  for (const { geometry, caps } of shapes.values()) {
+	    instances(kb, geometry, graphite, caps).name = '键帽';
 	  }
 	  if (!maps) return
 	  const legends = texture(2240, 920, ctx => {
@@ -3562,7 +3575,7 @@ THE SOFTWARE.
 	      ctx.font = size + 'px -apple-system, Arial, sans-serif';
 	      ctx.fillText(text, x, -y);
 	    }
-	    for (const { x, y, text, row, col } of caps) {
+	    for (const { caps } of shapes.values()) for (const { x, y, text, row, col } of caps) {
 	      if (row === 0 && col > 0 && col < 13) {
 	        label(symbols[col - 1], x, y + 2.4, 4);
 	        label(text, x, y - 4.9, 2.55);
@@ -4046,32 +4059,30 @@ THE SOFTWARE.
 	    add(rear,slab(width+0.26,18,1.9,6.2,0.9),material,0,-9,r+0.87);
 	    add(rear,disc(3.95,0.57),metal,0,-6.6,r+1.94);
 	  }
-	  const portMaterial = surface(0x4b4945,0.81);
-	  for (const side of [-1,1]) {
-	    const end = group(parent);
-	    end.scale.y = side;
-	    const path = new Rh(
-	      new Ks(0,h/2-2,-1.1), new Ks(0,h/2+19,-10),
-	      new Ks(0,h/2+18,-reach), new Ks(0,17.26,-reach));
-	    const loop = sweep(48,224,(u,v) => {
-	      const a = 2*Math.PI*u;
-	      const p = path.getPointAt(v), t = path.getTangentAt(v);
-	      const flare = (ultra ? 2.4 : 4.5) * Math.max(0,1-7*v)**2;
-	      const x = (half+flare)*signed(Math.cos(a),0.19);
-	      const radius = ultra ? 1.83+0.56*Math.cos(2*Math.PI*14*v) : r;
-	      const z = -radius*signed(Math.sin(a),0.7);
-	      return [x,p.y-t.z*z,p.z+t.y*z]
-	    });
-	    add(end,loop,material,0,0,0);
-	    if (ultra) {
-	      for (let i = 1; i <= 13; i++) {
-	        const p = path.getPointAt(i/14);
-	        for (const sign of [-1,1]) {
-	          const port = add(end,disc(0.86,0.1),portMaterial,sign*(half+0.01),p.y,p.z);
-	          port.rotation.y = Math.PI/2;
-	        }
-	      }
+	  const path = new Rh(
+	    new Ks(0,h/2-2,-1.1), new Ks(0,h/2+19,-10),
+	    new Ks(0,h/2+18,-reach), new Ks(0,17.26,-reach));
+	  const p = new Ks(), t = new Ks();
+	  const loop = sweep(48,ultra ? 224 : 64,(u,v) => {
+	    if (u === 0) {
+	      path.getPointAt(v,p);
+	      path.getTangentAt(v,t);
 	    }
+	    const a = 2*Math.PI*u;
+	    const flare = (ultra ? 2.4 : 4.5) * Math.max(0,1-7*v)**2;
+	    const x = (half+flare)*signed(Math.cos(a),0.19);
+	    const radius = ultra ? 1.83+0.56*Math.cos(2*Math.PI*14*v) : r;
+	    const z = -radius*signed(Math.sin(a),0.7);
+	    return [x,p.y-t.z*z,p.z+t.y*z]
+	  });
+	  for (const side of [-1,1]) add(parent,loop,material,0,0,0).scale.y = side;
+	  if (ultra) {
+	    const ports = [];
+	    for (let i = 1; i <= 13; i++) {
+	      path.getPointAt(i/14,p);
+	      for (const x of [-half-0.01,half+0.01]) for (const y of [-p.y,p.y]) ports.push({ x, y, z: p.z });
+	    }
+	    instances(parent,disc(0.86,0.1).rotateY(Math.PI/2),surface(0x4b4945,0.81),ports).name = '表带开孔';
 	  }
 	}
 
@@ -5597,13 +5608,14 @@ THE SOFTWARE.
 	  }
 	  const deck = rectangle(0,0,w-0.32,depth-0.32,edge-0.16);
 	  const a = pro ? 13.27 : 10.8;
+	  const pocket = sweep(96,32,(u,v) => {
+	    const angle = u*2*Math.PI, b = v*Math.PI/2;
+	    return [a*Math.sin(b)*Math.cos(angle),-(lid ? 8.32 : 8.86)*Math.cos(b),8.92*Math.sin(b)*Math.sin(angle)]
+	  });
 	  for (const sign of [-1,1]) {
 	    const x = sign*w/4;
 	    deck.holes.push(new Dh().absellipse(x,0,a,8.92,0,Math.PI*2));
-	    add(shell,sweep(96,32,(u,v) => {
-	      const angle = u*2*Math.PI, b = v*Math.PI/2;
-	      return [a*Math.sin(b)*Math.cos(angle),-(lid ? 8.32 : 8.86)*Math.cos(b),8.92*Math.sin(b)*Math.sin(angle)]
-	    }),lining,x,-0.085,0);
+	    add(shell,pocket,lining,x,-0.085,0);
 	    if (!lid) {
 	      const well = group(shell,x+sign*2.17,-8.12,0);
 	      well.rotation.x = -Math.PI/2;
@@ -5734,8 +5746,10 @@ THE SOFTWARE.
 	  // 同一截面绕耳罩轴扫掠，外侧为连续铝壳，内侧保留耳垫中孔。
 	  const profile = (rows,mat) => {
 	    const curve = new Ch(rows.map(p => new Ks(...p)));
+	    const point = new Ks();
 	    add(cup,sweep(112,(rows.length-1)*6,(u,v) => {
-	      const {x,y,z} = curve.getPoint(v);
+	      if (u === 0) curve.getPoint(v,point);
+	      const {x,y,z} = point;
 	      return [x,y*signed(Math.cos(u*2*Math.PI),0.76),Math.min(r,z)*signed(Math.sin(u*2*Math.PI),0.76)]
 	    }),mat,0,0,0);
 	  };
@@ -5786,12 +5800,14 @@ THE SOFTWARE.
 	  const chrome = surface(0xd9d9d9,0.2,0.94);
 	  const inside = surface(0x35394a,0.88,0,{ map: foam.map });
 	  canopy(model,d,band,net);
+	  const pad = new ra$1();
+	  cushion(pad,metal,foam,inside,d.depth/2);
 	  for (const side of [-1,1]) {
 	    const cup = group(model);
 	    cup.name = side > 0 ? '右耳罩' : '左耳罩';
 	    cup.scale.x = side;
 	    cup.rotation.z = -side*0.485;
-	    cushion(cup,metal,foam,inside,d.depth/2);
+	    cup.add(pad.clone());
 	    controls$1(cup,side,metal,dark,chrome);
 	    const box = new Ri$1().setFromObject(cup,true);
 	    const x = d.width/2-5.39;
@@ -5995,6 +6011,9 @@ THE SOFTWARE.
 	scene.add(model);
 	const camera = new Kn$1(23, 1, 1, 8000);
 	const ortho = new jc(-1, 1, 1, -1, 1, 8000);
+	const transition = new Kn$1();
+	const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+	let alignment = 0, releaseEnd;
 	const views = [null, [0, 0, 0], [Math.PI, 0, 0], [Math.PI / 2, 0, 0]];
 	let product = products[0];
 	const lid = document.querySelector('#lid');
@@ -6020,17 +6039,31 @@ THE SOFTWARE.
 
 	// 阴影跟随机身下沿的投影，水平观察顶部或底部时淡出。
 	const foot = new Ks();
-	function render() {
+	function render(now) {
 	  pending = null;
 	  if (!camera.view) return
-	  const aligned = ((selected > 0 && selected < 4) || (compare && selected === 0)) && !animation;
-	  if (aligned) {
-	    // 正交视图只渲染 ortho，滚轮仍用透视相机计算指针方向。
-	    camera.updateMatrixWorld();
+	  if (selected === -1 && alignment > 0) {
+	    alignment = Gs.clamp((releaseEnd - now) / 160, 0, alignment);
+	    if (alignment > 0) requestRender();
+	  }
+	  let active = camera;
+	  if (alignment > 0) camera.updateMatrixWorld();
+	  if (alignment === 1) {
 	    ortho.position.copy(camera.position);
 	    ortho.quaternion.copy(camera.quaternion);
+	    active = ortho;
+	  } else if (alignment > 0) {
+	    // 同步拉远镜头和增加焦距，保持中心平面大小，避免切入正交时轮廓跳变。
+	    const zoom = 1 / (1 - 0.995 * alignment);
+	    const shift = controls.getDistance() * (zoom - 1);
+	    transition.copy(camera);
+	    transition.translateZ(shift);
+	    transition.zoom = zoom;
+	    transition.near += shift;
+	    transition.far += shift;
+	    transition.updateProjectionMatrix();
+	    active = transition;
 	  }
-	  const active = aligned ? ortho : camera;
 	  renderer.render(scene, active);
 	  document.body.classList.toggle('close-up', controls.getDistance() < distance * 0.9);
 	  const { width: w, height: h } = camera.view;
@@ -6073,6 +6106,10 @@ THE SOFTWARE.
 	}
 
 	let animation;
+	function alignmentFor(index) {
+	  return (index > 0 && index < 4) || (compare && index === 0) ? 1 : 0
+	}
+
 	function select(index) {
 	  selected = index;
 	  buttons.forEach((button, i) => button.setAttribute('aria-pressed', i === index));
@@ -6097,6 +6134,7 @@ THE SOFTWARE.
 	}
 
 	function showView(index, immediate = false) {
+	  if (!immediate && index === selected) return
 	  cancelAnimationFrame(animation);
 	  select(index);
 	  const focus = index === 4;
@@ -6106,10 +6144,11 @@ THE SOFTWARE.
 	  const target = controls.target.clone();
 	  const from = new Zu().setFromVector3(camera.position.clone().sub(target));
 	  const fromRoll = model.rotation.z;
+	  const fromAlignment = alignment;
 	  const delta = azimuth - from.theta;
 	  const turn = Math.atan2(Math.sin(delta), Math.cos(delta));
 	  const start = performance.now();
-	  const reduced = immediate || matchMedia('(prefers-reduced-motion: reduce)').matches;
+	  const reduced = immediate || reduceMotion.matches;
 	  function move(now) {
 	    const t = reduced ? 1 : Gs.smootherstep(now - start, 0, 560);
 	    controls.target.lerpVectors(target, end, t);
@@ -6118,6 +6157,7 @@ THE SOFTWARE.
 	      Gs.lerp(from.phi, Math.PI / 2 + tilt, t),
 	      from.theta + turn * t).add(controls.target);
 	    model.rotation.z = Gs.lerp(fromRoll, roll, t);
+	    alignment = Gs.lerp(fromAlignment, alignmentFor(index), t);
 	    animation = t < 1 ? requestAnimationFrame(move) : null;
 	    controls.update();
 	    requestRender();
@@ -6130,6 +6170,8 @@ THE SOFTWARE.
 	  if (selected === -1) return
 	  cancelAnimationFrame(animation);
 	  animation = null;
+	  if (reduceMotion.matches) alignment = 0;
+	  releaseEnd = performance.now() + 160 * alignment;
 	  select(-1);
 	}
 
@@ -6273,6 +6315,7 @@ THE SOFTWARE.
 	  }
 	  views[0] = book && closed ? [-0.35, -0.86, 0] : product.view;
 	  select(view?.selected ?? 0);
+	  alignment = alignmentFor(selected);
 	  if (selected === -1) {
 	    model.rotation.z = view.roll;
 	    controls.target.copy(view.target).multiplyScalar(distance);
